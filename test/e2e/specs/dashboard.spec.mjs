@@ -195,21 +195,19 @@ test("grid view, switching views, and delete after the confirm", async ({ browse
   expect(errors).toEqual([]);
 });
 
-// The Actions menu outlives the swap that makes the bulk bar again; it used
-// to open against the old, detached button, in the page's top left corner.
-test("after a search, the bulk Actions menu opens beside its button", async ({ browser }) => {
+// The Actions menu outlives the swaps that make the bulk bar again (a search,
+// the refresh after a bulk change); it used to open against the old, detached
+// button, in the page's top left corner.
+test("after a search and after a bulk delete, the bulk Actions menu opens beside its button", async ({ browser }) => {
   const page = await signedIn(browser);
   const errors = watchErrors(page);
   const tag = `k1m${Date.now().toString(36)}`;
-  for (const n of ["one", "two"]) await upload(page, `${tag}-${n}.png`, PNG);
-  await page.goto("/dashboard");
-  await page.getByRole("searchbox", { name: "Search" }).fill(tag);
-  await expect(page.locator("#dash-results tbody tr[data-row]")).toHaveCount(2);
-  for (let i = 0; i < 2; i++) { // a second swap too: the menu is placed after every one
-    await page.locator("[data-all]").check();
-    const button = page.getByRole("button", { name: "Actions", exact: true });
+  for (const n of ["one", "two", "three", "four"]) await upload(page, `${tag}-${n}.png`, PNG);
+  const rows = page.locator("#dash-results tbody tr[data-row]");
+  const button = page.getByRole("button", { name: "Actions", exact: true });
+  const menu = page.locator("#bulk-menu");
+  async function opensBeside() {
     await button.click();
-    const menu = page.locator("#bulk-menu");
     await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
     // The menu is placed in the frame after it opens: measure until it settles.
     await expect.poll(async () => {
@@ -218,11 +216,23 @@ test("after a search, the bulk Actions menu opens beside its button", async ({ b
       const gap = Math.min(Math.abs(m.y + m.height - b.y), Math.abs(m.y - (b.y + b.height)));
       return gap < 24 && m.x < b.x + b.width && m.x + m.width > b.x;
     }, { message: "the menu sits against the Actions button" }).toBe(true);
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Clear selection" }).click();
-    await page.getByRole("searchbox", { name: "Search" }).fill(i ? tag : `${tag}-`);
-    await expect(page.locator("#dash-results tbody tr[data-row]")).toHaveCount(2);
   }
+
+  await page.goto("/dashboard");
+  await page.getByRole("searchbox", { name: "Search" }).fill(tag);
+  await expect(page).toHaveURL(new RegExp(`q=${tag}`));
+  await expect(rows).toHaveCount(4);
+  await page.waitForLoadState("networkidle"); // the search box can swap twice for one query
+  await rows.nth(0).locator(".pb-check").check();
+  await rows.nth(1).locator(".pb-check").check();
+  await opensBeside();
+
+  await menu.getByRole("menuitem", { name: "Delete" }).click();
+  await page.locator("#dash-delete").getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".pb-toast", { hasText: "Deleted 2 items." })).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await page.locator("[data-all]").check();
+  await opensBeside();
   expect(errors).toEqual([]);
 });
 
