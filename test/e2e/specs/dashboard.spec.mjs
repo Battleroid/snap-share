@@ -211,11 +211,13 @@ test("after a search, the bulk Actions menu opens beside its button", async ({ b
     await button.click();
     const menu = page.locator("#bulk-menu");
     await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-    const b = await button.boundingBox();
-    const m = await menu.boundingBox();
-    const gap = Math.min(Math.abs(m.y + m.height - b.y), Math.abs(m.y - (b.y + b.height)));
-    expect(gap, "the menu touches the button's top or bottom").toBeLessThan(24);
-    expect(m.x < b.x + b.width && m.x + m.width > b.x, "the menu overlaps the button horizontally").toBe(true);
+    // The menu is placed in the frame after it opens: measure until it settles.
+    await expect.poll(async () => {
+      const b = await button.boundingBox();
+      const m = await menu.boundingBox();
+      const gap = Math.min(Math.abs(m.y + m.height - b.y), Math.abs(m.y - (b.y + b.height)));
+      return gap < 24 && m.x < b.x + b.width && m.x + m.width > b.x;
+    }, { message: "the menu sits against the Actions button" }).toBe(true);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Clear selection" }).click();
     await page.getByRole("searchbox", { name: "Search" }).fill(i ? tag : `${tag}-`);
