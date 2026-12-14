@@ -20,7 +20,7 @@ Nothing is installed on the host. Every tool runs in a container through the Mak
 | `make demo-up`, `make e2e`, `make shots PAGES="/ /x"` | the [local demo](demo.md) on 127.0.0.1 (`DEMO_HOST=<your LAN IP>` to reach it from another machine) and runs against it |
 | `make vendor-patchbay KIT=../patchbay-ui-kit REF=<commit>` | re-vendor the Patchbay kit: files, `VENDOR.md` hashes and `docs/dev/patchbay` (`DIST=<build dir>` takes the files from a kit build instead of the commit) |
 
-The dev image (`docker/dev.Dockerfile`) is Go 1.27.4 on Alpine 3.24 with ffmpeg 8.1, golangci-lint and govulncheck. The module and build caches live in `~/.cache/snap` and are shared between checkouts and worktrees.
+The dev image (`docker/dev.Dockerfile`) is Go 1.27.5 on Alpine 3.24 with ffmpeg 8.1, golangci-lint and govulncheck. The module and build caches live in `~/.cache/snap` and are shared between checkouts and worktrees.
 
 Tests must not use the network. Tests must not publish Docker ports.
 
