@@ -70,21 +70,24 @@ func (s *Service) CardFor(it *items.Item, viewer bool) Card {
 }
 
 type pageView struct {
-	Album    *items.Item
-	Name     string
-	URL      string
-	Owner    bool
-	Private  bool
-	Password bool
-	Cover    []string // up to three pictures for the --grid frame
-	More     int      // members beyond the cover
-	Cards    []Card
-	Details  []map[string]any // page.dl items
-	Manage   string           // owner: the dashboard filtered to this album
-	AddItems string           // owner: Items in add-to mode for this album
-	Embed    *items.EmbedView // OpenGraph/Twitter card: a gallery of public members
-	View     string           // the layout shown: ?view=, else the album's default (ViewGrid, ViewList)
-	Default  string           // the album's default layout, which the owner's switch changes
+	Album     *items.Item
+	Name      string
+	URL       string
+	Owner     bool
+	Private   bool
+	Password  bool
+	Cover     []string // up to three pictures for the --grid frame
+	More      int      // members beyond the cover
+	Cards     []Card
+	Details   []map[string]any // page.dl items
+	Manage    string           // owner: the dashboard filtered to this album
+	AddItems  string           // owner: Items in add-to mode for this album
+	Drop      bool             // the owner's browser: the drop zone that uploads into the album
+	MaxUpload int64            // with Drop: the largest file
+	Blocked   string           // with Drop: blocked extensions, comma-separated
+	Embed     *items.EmbedView // OpenGraph/Twitter card: a gallery of public members
+	View      string           // the layout shown: ?view=, else the album's default (ViewGrid, ViewList)
+	Default   string           // the album's default layout, which the owner's switch changes
 }
 
 // Page renders an album's share page (installed with items.SetAlbumPage).
@@ -122,6 +125,8 @@ func (s *Service) Page(w http.ResponseWriter, r *http.Request, al *items.Item, o
 	}
 	if owner && items.OwnerSession(r, al) {
 		s.MarkMedia(r.Context(), v.Cards)
+		v.Drop = true
+		v.MaxUpload, v.Blocked = s.d.Items.DropLimits(r.Context(), al.OwnerID)
 	}
 	if len(v.Cover) > 0 && len(v.Cover) < 3 {
 		v.Cover = v.Cover[:1]

@@ -20,8 +20,25 @@
     </div>
   </article>
 
-  {{if $v.Cards}}
-  <div class="app-stack">
+  {{if $v.Drop}}
+  {{/* Files dropped anywhere on the page (or browsed) upload with the owner's defaults and join the album (js/album.js). */}}
+  <div class="app-stack" data-album-upload>
+    <label class="pb-drop pb-drop--slim" data-drop data-max="{{$v.MaxUpload}}" data-blocked="{{$v.Blocked}}"><input type="file" multiple>
+      <span class="pb-icon pb-icon--upload pb-drop__icon" aria-hidden="true"></span>
+      <span class="pb-drop__title">Drop files to add them</span>
+      <span class="pb-drop__hint">or <u>browse</u> · up to {{bytes $v.MaxUpload}} each</span></label>
+    <div data-album-error hidden></div>
+    <section class="pb-upq app-upq" aria-label="Uploads" data-upq data-upq-controls="cancel" hidden>
+      <div class="pb-upq__head"><p class="pb-upq__title" role="status"></p></div>
+      <div class="pb-upq__total"><span></span></div>
+      <ul class="pb-upq__list"></ul>
+      <div class="pb-upq__foot"><button type="button" class="pb-btn pb-btn--ghost pb-btn--sm" data-upq-cancel-all>Cancel all</button></div>
+    </section>
+  </div>
+  {{end}}
+
+  {{if or $v.Cards $v.Drop}}{{/* The owner's empty album has the (hidden) list too, for the first files dropped on it. */}}
+  <div class="app-stack" data-album-body{{if not $v.Cards}} hidden{{end}}>
     {{/* Grid | List (js/album-view.js, which shows it). A visitor's choice goes in the URL (?view=); the owner's is the album's default. */}}
     <div class="pb-toolbar app-album-bar" hidden data-album-view data-album-view-default="{{$v.Default}}"{{if $v.Owner}} data-album-view-save="/api/v1/albums/{{$v.Album.ID}}/view"{{end}}>
       <div class="pb-seg pb-seg--icon pb-seg--sm" role="radiogroup" aria-label="View">
@@ -49,8 +66,10 @@
     </div>
     {{if $v.Owner}}<p class="pb-note app-album-note">Visitors see only the items they could open on their own. Private items and locked password items are hidden from them. They start in the view picked here and can switch for themselves.</p>{{end}}
   </div>
+  {{end}}
+  {{if $v.Cards}}
   {{else if $v.Owner}}
-  {{template "page.empty" (dict "icon" "folder" "title" "This album is empty" "body" "Pick the items to show here. They keep their own links and settings." "action" (dict "label" "Add items" "icon" "plus" "href" $v.AddItems))}}
+  <div data-album-empty>{{template "page.empty" (dict "icon" "folder" "title" "This album is empty" "body" "Drop files above, or pick from what you have already shared. Items keep their own links and settings." "action" (dict "label" "Add items" "icon" "plus" "href" $v.AddItems))}}</div>
   {{else}}
   {{template "page.empty" (dict "icon" "folder" "title" "This album is empty" "body" "There is nothing to show here.")}}
   {{end}}

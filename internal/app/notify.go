@@ -54,7 +54,8 @@ func registerStatsUI(a *App) error {
 		Albums: func(ctx context.Context, owner, id int64) ([]*items.Item, error) {
 			return albums.Containing(ctx, a.DB.R, owner, id)
 		},
-		Card: func(it *items.Item) albums.Card { return a.Albums.CardFor(it, true) },
+		AlbumList: func(ctx context.Context, owner int64) ([]albums.Summary, error) { return a.Albums.List(ctx, owner) },
+		Card:      func(it *items.Item) albums.Card { return a.Albums.CardFor(it, true) },
 	}
 	if a.Notify != nil {
 		d.Notify = a.Notify

@@ -64,7 +64,9 @@ type Deps struct {
 	// The item page's owner details; nil leaves each out.
 	Tags   func(ctx context.Context, itemID int64) ([]string, error)
 	Albums func(ctx context.Context, owner, itemID int64) ([]*items.Item, error)
-	Card   func(it *items.Item) albums.Card
+	// AlbumList is every album of owner's, for the Add to album dialog.
+	AlbumList func(ctx context.Context, owner int64) ([]albums.Summary, error)
+	Card      func(it *items.Item) albums.Card
 	// Host is the instance host, shown before the link in the Edit drawer.
 	Host string
 	Now  func() time.Time

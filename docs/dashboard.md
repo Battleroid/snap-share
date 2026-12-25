@@ -44,6 +44,10 @@ Actions on a selection:
 
 **Albums** (the Albums type) starts with **New album**: a dialog asks for a title, creates an empty album and opens its page. An empty album's **Add items** opens Items in add-to mode (`/dashboard?add_to=<album id>`): the bulk bar's primary action reads **Add to ‹album title›** and puts the selection in that album (items that are albums, or already in it, are skipped, and the toast says how many). The mode follows the search and filters; **Clear selection** keeps it, and the Items link in the sidebar leaves it. An id that is not one of your own albums is ignored.
 
+On your own album page, drop files anywhere, or browse from the bar above the items: they upload with your default expiry, visibility and naming, and join the end of the album in the order you picked them. The bar shows each file's progress, with Cancel and Retry; files join once the last one is up. If the album refuses them they stay in Items, and a notice says so.
+
+To add one item you have already shared, use **Add to album** in its row's menu or on its page (**Manage** on the share page).
+
 On the album page, **Remove from album** asks first, and removing or reordering says so with a toast, or with a notice above the tiles if the server refused.
 
 An action either applies to every selected item or to none. An API key's restrictions (forced visibility, maximum expiry) apply here as they do to single items.
