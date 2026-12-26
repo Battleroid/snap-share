@@ -30,9 +30,11 @@ import (
 	"github.com/Battleroid/snap-share/internal/jobs"
 	"github.com/Battleroid/snap-share/internal/keys"
 	"github.com/Battleroid/snap-share/internal/mail"
+	"github.com/Battleroid/snap-share/internal/mcpserver"
 	"github.com/Battleroid/snap-share/internal/mediajobs"
 	"github.com/Battleroid/snap-share/internal/metrics"
 	"github.com/Battleroid/snap-share/internal/notify"
+	"github.com/Battleroid/snap-share/internal/oauth"
 	"github.com/Battleroid/snap-share/internal/obs"
 	"github.com/Battleroid/snap-share/internal/secrets"
 	"github.com/Battleroid/snap-share/internal/settings"
@@ -94,6 +96,11 @@ type App struct {
 	Notify  *notify.Service  // notification settings, open hooks, delivery jobs
 	StatsUI *statsui.Service // item stats pages, secret timeline, stats API
 
+	// mcp
+	OAuth      *oauth.Service // apps that sign in to /mcp
+	mcp        *mcpserver.Service
+	oauthFetch oauth.Fetcher
+
 	handler http.Handler
 }
 
@@ -115,6 +122,10 @@ type Options struct {
 	// media+stats: adjusts the media service's dependencies before it is
 	// built (tests: a fake Runner or a separate Local).
 	MediaDeps func(*mediajobs.Deps)
+
+	// mcp: gets the metadata of apps that connect (tests; nil: an outbound
+	// client that reaches public addresses only).
+	OAuthFetch oauth.Fetcher
 
 	// observability: where committed audit entries are streamed (SNAP_AUDIT_LOG;
 	// nil: nowhere). See obs.Setup.
@@ -180,7 +191,8 @@ func (a *App) init(ctx context.Context, opts Options) error {
 	// Settings changed by the admin CLI (a second process) reach the server here.
 	a.Jobs.Every("settings.reload", time.Minute, a.Settings.Reload)
 
-	a.itemsNow = opts.ItemsNow // items
+	a.itemsNow = opts.ItemsNow     // items
+	a.oauthFetch = opts.OAuthFetch // mcp
 	// secrets
 	a.secretsBlob = opts.SecretsBlob
 	a.mediaDeps = opts.MediaDeps // media+stats
@@ -220,7 +232,9 @@ func (a *App) init(ctx context.Context, opts Options) error {
 	httpMetrics.Principal = a.Obs.Request
 
 	cop := http.NewCrossOriginProtection()
-	a.handler = web.Chain(a.Router.Handler(),
+	router := a.Router.Handler()
+	a.serveMCP(router) // mcp: its tools call the API routes
+	a.handler = web.Chain(router,
 		a.IP.Middleware,
 		web.Logging(a.Log, httpMetrics),
 		web.Recover(a.Log, a.Errors),
@@ -240,6 +254,7 @@ func (a *App) site(r *http.Request) web.Site {
 		OIDCName:    a.Cfg.OIDC.Name,
 		Values: map[string]any{
 			"MailEnabled": a.Cfg.SMTP.Enabled(),
+			"MCP":         mcpserver.Enabled.Get(a.Settings),
 		},
 	}
 	// accounts: SignupOpen, MailEnabled, PasswordLoginOff, VerifyEmail

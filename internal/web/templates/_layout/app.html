@@ -44,6 +44,7 @@ Settings is a group that opens on settings pages; app.js toggles it.
       <li><a class="pb-nav__item" href="/settings/profile"{{if eq $k "settings/profile"}} aria-current="page"{{end}}>Profile</a></li>
       <li><a class="pb-nav__item" href="/settings/security"{{if eq $k "settings/security"}} aria-current="page"{{end}}>Security</a></li>
       <li><a class="pb-nav__item" href="/settings/keys"{{if eq $k "settings/keys"}} aria-current="page"{{end}}>API keys</a></li>
+      {{if index .Site.Values "MCP"}}<li><a class="pb-nav__item" href="/settings/apps"{{if eq $k "settings/apps"}} aria-current="page"{{end}}>Connected apps</a></li>{{end}}
       <li><a class="pb-nav__item" href="/settings/defaults"{{if eq $k "settings/defaults"}} aria-current="page"{{end}}>Defaults</a></li>
       <li><a class="pb-nav__item" href="/settings/integrations"{{if eq $k "settings/integrations"}} aria-current="page"{{end}}>Integrations</a></li>
       <li><a class="pb-nav__item" href="/settings/notifications"{{if eq $k "settings/notifications"}} aria-current="page"{{end}}>Notifications</a></li>
@@ -89,6 +90,7 @@ entry is a link the sidebar or the composer already offers.
     <li class="pb-cmd__item" data-href="/settings/profile" data-keywords="account theme usage appearance"><span class="pb-icon pb-icon--settings"></span><span class="pb-cmd__label">Profile</span></li>
     <li class="pb-cmd__item" data-href="/settings/security" data-keywords="password passkey two-factor 2fa sessions"><span class="pb-icon pb-icon--key"></span><span class="pb-cmd__label">Security</span></li>
     <li class="pb-cmd__item" data-href="/settings/keys" data-keywords="api token"><span class="pb-icon pb-icon--key"></span><span class="pb-cmd__label">API keys</span></li>
+    {{if index .Site.Values "MCP"}}<li class="pb-cmd__item" data-href="/settings/apps" data-keywords="mcp claude oauth connector"><span class="pb-icon pb-icon--link"></span><span class="pb-cmd__label">Connected apps</span></li>{{end}}
     <li class="pb-cmd__item" data-href="/settings/defaults" data-keywords="naming expiry visibility"><span class="pb-icon pb-icon--settings"></span><span class="pb-cmd__label">Defaults</span></li>
     <li class="pb-cmd__item" data-href="/settings/integrations" data-keywords="sharex curl cli sp"><span class="pb-icon pb-icon--settings"></span><span class="pb-cmd__label">Integrations</span></li>
     <li class="pb-cmd__item" data-href="/settings/notifications" data-keywords="email ntfy alerts"><span class="pb-icon pb-icon--bell"></span><span class="pb-cmd__label">Notification settings</span></li>

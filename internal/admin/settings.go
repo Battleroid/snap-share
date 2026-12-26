@@ -67,6 +67,8 @@ var hints = map[string]hint{
 	"stats.retention_days":        {Label: "Keep raw visitor events", Unit: "days"},
 	"notify.read_retention_hours": {Label: "Keep read notifications", Unit: "hours", Help: "0 keeps them as long as raw visitor events"},
 	"storage.min_free_bytes":      {Label: "Free disk to keep", Kind: kindBytes},
+	"mcp.enabled":                 {Label: "MCP server", Help: "lets people connect Claude and other apps to their account, at /mcp"},
+	"mcp.client_hosts":            {Label: "Apps that may sign in", Kind: kindLines, Help: "hosts, one per line; * allows any"},
 	"site.name":                   {Label: "Site name"},
 	"metrics.per_user":            {Label: "Per-user series", Help: "one series per user id: storage, items and requests"},
 	"metrics.per_key":             {Label: "Per-key series", Help: "one series per API key id: requests"},
@@ -74,11 +76,11 @@ var hints = map[string]hint{
 }
 
 // Groups by key prefix, in this order; others follow alphabetically.
-var groupOrder = []string{"auth", "uploads", "items", "secrets", "media", "stats", "storage", "email", "notify", "metrics", "site"}
+var groupOrder = []string{"auth", "uploads", "items", "secrets", "media", "stats", "storage", "email", "notify", "mcp", "metrics", "site"}
 
 var groupTitles = map[string]string{
 	"auth": "Sign-in", "uploads": "Uploads", "items": "Items", "secrets": "Secrets", "media": "Media",
-	"stats": "Stats", "storage": "Storage", "email": "Email sending", "notify": "Notifications", "metrics": "Metrics", "site": "Site",
+	"stats": "Stats", "storage": "Storage", "email": "Email sending", "notify": "Notifications", "mcp": "MCP", "metrics": "Metrics", "site": "Site",
 }
 
 // setting is a registered key with its presentation.
@@ -393,7 +395,7 @@ type fieldView struct {
 // groupIcons are the kit icons beside the settings page's group links.
 var groupIcons = map[string]string{
 	"auth": "key", "uploads": "upload", "items": "folder", "secrets": "lock", "media": "play",
-	"stats": "chart", "storage": "database", "email": "inbox", "notify": "bell", "metrics": "activity", "site": "home",
+	"stats": "chart", "storage": "database", "email": "inbox", "notify": "bell", "mcp": "terminal", "metrics": "activity", "site": "home",
 }
 
 type groupView struct {

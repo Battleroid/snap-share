@@ -20,6 +20,7 @@
 - [cli.md](cli.md): the `sp` command line client.
 - [notifications.md](notifications.md): the bell, email and ntfy; which events go to which channel.
 - [api.md](api.md): the HTTP API.
+- [mcp.md](mcp.md): connecting Claude and other agents over MCP, and what they may do.
 
 ## Administering snap
 

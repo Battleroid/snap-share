@@ -44,7 +44,7 @@ for (const width of [1280, 390]) {
     await signIn(page);
     const { item } = await seed(page);
     const pages = ["/", "/#panel-paste", "/#panel-secret", "/dashboard", "/dashboard?view=grid", "/dashboard?type=album", "/dashboard/secrets",
-      "/dashboard/stats", "/notifications", "/settings/profile", "/settings/security", "/settings/keys", "/settings/defaults",
+      "/dashboard/stats", "/notifications", "/settings/profile", "/settings/security", "/settings/keys", "/settings/apps", "/settings/defaults",
       "/settings/integrations", "/settings/notifications", "/admin", "/admin/users", "/admin/invites", "/admin/content", "/admin/settings",
       "/admin/audit", new URL(item.url).pathname];
     for (const path of pages) {

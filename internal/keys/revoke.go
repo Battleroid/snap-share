@@ -26,6 +26,13 @@ func (s *Store) RevokeAdminForUser(ctx context.Context, tx *sql.Tx, userID int64
 }
 
 func (s *Store) revokeForUser(ctx context.Context, tx *sql.Tx, userID int64, scope auth.Scope, reason string, actor accounts.AuditEntry) (int, error) {
+	if scope == "" {
+		// An app the user just allowed has not made its connection yet: end
+		// that too, or whoever allowed it would get in after the reset.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_codes WHERE user_id = ?`, userID); err != nil {
+			return 0, fmt.Errorf("revoke keys: %w", err)
+		}
+	}
 	q := `UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
 	args := []any{db.Millis(s.now()), userID}
 	if scope != "" {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -54,9 +55,16 @@ func (c Constraints) principal() *auth.KeyConstraints {
 	}
 }
 
+// Kinds of key.
+const (
+	KindKey = "key"   // made in Settings, sent as a snap_… token
+	KindApp = "oauth" // an app connected over OAuth; package oauth holds its tokens
+)
+
 // Key is one api_keys row. The secret is never kept, only its hash.
 type Key struct {
 	ID          int64
+	Kind        string
 	UserID      int64
 	Name        string
 	PublicID    string
@@ -118,7 +126,7 @@ func NewStore(d *db.DB, now func() time.Time) *Store {
 	return &Store{db: d, now: now, pending: map[int64]usage{}}
 }
 
-const keyCols = `id, user_id, name, public_id, secret_hash, scopes, allowed_cidrs, constraints, expires_at, last_used_at, last_used_ip, created_at, revoked_at`
+const keyCols = `id, user_id, name, public_id, secret_hash, scopes, allowed_cidrs, constraints, expires_at, last_used_at, last_used_ip, created_at, revoked_at, kind`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -131,7 +139,7 @@ func scanKey(row scanner) (*Key, error) {
 		created                    int64
 	)
 	if err := row.Scan(&k.ID, &k.UserID, &k.Name, &k.PublicID, &k.secretHash, &scopes, &cidrs, &constraints,
-		&exp, &used, &ip, &created, &revoked); err != nil {
+		&exp, &used, &ip, &created, &revoked, &k.Kind); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -192,8 +200,20 @@ func (s *Store) Get(ctx context.Context, userID, id int64) (*Key, error) {
 }
 
 // List returns userID's keys, newest first, with unflushed last-use applied.
+// Connected apps are not among them (see Apps).
 func (s *Store) List(ctx context.Context, userID int64) ([]*Key, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT `+keyCols+` FROM api_keys WHERE user_id = ? ORDER BY created_at DESC, id DESC`, userID)
+	return s.list(ctx, userID, KindKey)
+}
+
+// Apps returns the active connections of apps to userID's account, newest first.
+func (s *Store) Apps(ctx context.Context, userID int64) ([]*Key, error) {
+	list, err := s.list(ctx, userID, KindApp)
+	now := s.now()
+	return slices.DeleteFunc(list, func(k *Key) bool { return k.Status(now) != StatusActive }), err
+}
+
+func (s *Store) list(ctx context.Context, userID int64, kind string) ([]*Key, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT `+keyCols+` FROM api_keys WHERE user_id = ? AND kind = ? ORDER BY created_at DESC, id DESC`, userID, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -214,13 +234,44 @@ func (s *Store) List(ctx context.Context, userID int64) ([]*Key, error) {
 // stored and cannot be shown again. The key's scopes must already be checked
 // against the owner's role (Validate does).
 func (s *Store) Create(ctx context.Context, userID int64, nk NewKey, actor accounts.AuditEntry) (string, *Key, error) {
+	var (
+		token string
+		id    int64
+	)
+	err := s.db.Tx(ctx, func(tx *sql.Tx) (err error) {
+		var active int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM api_keys WHERE user_id = ? AND kind = ? AND revoked_at IS NULL
+			AND (expires_at IS NULL OR expires_at > ?)`, userID, KindKey, db.Millis(s.now())).Scan(&active); err != nil {
+			return err
+		}
+		if active >= MaxActiveKeys {
+			return ErrTooManyKeys
+		}
+		token, id, err = s.insertTx(ctx, tx, userID, KindKey, nk, actor)
+		return err
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	k, err := scanKey(s.db.W.QueryRowContext(ctx, `SELECT `+keyCols+` FROM api_keys WHERE id = ?`, id))
+	return token, k, err
+}
+
+// CreateAppTx records an app the user connected (KindApp) and returns the
+// connection's key id. Its secret is thrown away: only OAuth tokens act as it.
+func (s *Store) CreateAppTx(ctx context.Context, tx *sql.Tx, userID int64, nk NewKey, actor accounts.AuditEntry) (int64, error) {
+	_, id, err := s.insertTx(ctx, tx, userID, KindApp, nk, actor)
+	return id, err
+}
+
+func (s *Store) insertTx(ctx context.Context, tx *sql.Tx, userID int64, kind string, nk NewKey, actor accounts.AuditEntry) (string, int64, error) {
 	if nk.Name == "" || len(nk.Scopes) == 0 {
-		return "", nil, errors.New("keys: name and scopes are required")
+		return "", 0, errors.New("keys: name and scopes are required")
 	}
 	scopes := make([]string, len(nk.Scopes))
 	for i, sc := range nk.Scopes {
 		if !sc.Valid() {
-			return "", nil, fmt.Errorf("keys: invalid scope %q", sc)
+			return "", 0, fmt.Errorf("keys: invalid scope %q", sc)
 		}
 		scopes[i] = string(sc)
 	}
@@ -231,42 +282,28 @@ func (s *Store) Create(ctx context.Context, userID int64, nk NewKey, actor accou
 	scopesJSON, _ := json.Marshal(scopes)
 	netsJSON, _ := json.Marshal(nets)
 	consJSON, _ := json.Marshal(nk.Constraints)
-	now := s.now()
 	var exp any
 	if nk.ExpiresAt != nil {
 		exp = db.Millis(*nk.ExpiresAt)
 	}
-	var (
-		token string
-		id    int64
-	)
-	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
-		var active int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM api_keys WHERE user_id = ? AND revoked_at IS NULL
-			AND (expires_at IS NULL OR expires_at > ?)`, userID, db.Millis(now)).Scan(&active); err != nil {
-			return err
+	for attempt := 0; ; attempt++ {
+		token, pub, hash := newToken()
+		res, err := tx.ExecContext(ctx, `INSERT INTO api_keys (user_id, kind, name, public_id, secret_hash, scopes, allowed_cidrs, constraints, expires_at, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, userID, kind, nk.Name, pub, hash, string(scopesJSON), string(netsJSON), string(consJSON), exp, db.Millis(s.now()))
+		if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: api_keys.public_id") && attempt < 3 {
+			continue
 		}
-		if active >= MaxActiveKeys {
-			return ErrTooManyKeys
+		if err != nil {
+			return "", 0, err
 		}
-		for attempt := 0; ; attempt++ {
-			var pub string
-			var hash []byte
-			token, pub, hash = newToken()
-			res, err := tx.ExecContext(ctx, `INSERT INTO api_keys (user_id, name, public_id, secret_hash, scopes, allowed_cidrs, constraints, expires_at, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, userID, nk.Name, pub, hash, string(scopesJSON), string(netsJSON), string(consJSON), exp, db.Millis(now))
-			if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: api_keys.public_id") && attempt < 3 {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if id, err = res.LastInsertId(); err != nil {
-				return err
-			}
-			break
+		id, err := res.LastInsertId()
+		if err != nil {
+			return "", 0, err
 		}
 		actor.Action, actor.Target = "key.create", fmt.Sprintf("key:%d", id)
+		if kind == KindApp {
+			actor.Action = "oauth.connect"
+		}
 		details := map[string]any{"name": nk.Name, "scopes": scopes}
 		for k, v := range actor.Details { // the actor's own, e.g. via: cli
 			if _, set := details[k]; !set {
@@ -274,32 +311,37 @@ func (s *Store) Create(ctx context.Context, userID int64, nk NewKey, actor accou
 			}
 		}
 		actor.Details = details
-		return accounts.AuditTx(ctx, tx, actor)
-	})
-	if err != nil {
-		return "", nil, err
+		return token, id, accounts.AuditTx(ctx, tx, actor)
 	}
-	k, err := scanKey(s.db.W.QueryRowContext(ctx, `SELECT `+keyCols+` FROM api_keys WHERE id = ?`, id))
-	return token, k, err
 }
 
 // Revoke ends one of userID's keys at once. Revoking a revoked key is a no-op.
 func (s *Store) Revoke(ctx context.Context, userID, id int64, actor accounts.AuditEntry) error {
-	return s.db.Tx(ctx, func(tx *sql.Tx) error {
-		var revoked sql.NullInt64
-		err := tx.QueryRowContext(ctx, `SELECT revoked_at FROM api_keys WHERE id = ? AND user_id = ?`, id, userID).Scan(&revoked)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil || revoked.Valid {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE api_keys SET revoked_at = ? WHERE id = ?`, db.Millis(s.now()), id); err != nil {
-			return err
-		}
-		actor.Action, actor.Target = "key.revoke", fmt.Sprintf("key:%d", id)
-		return accounts.AuditTx(ctx, tx, actor)
-	})
+	return s.db.Tx(ctx, func(tx *sql.Tx) error { return s.RevokeTx(ctx, tx, userID, id, actor) })
+}
+
+// RevokeTx is Revoke inside the caller's transaction. For a connected app it
+// also ends every token the app holds.
+func (s *Store) RevokeTx(ctx context.Context, tx *sql.Tx, userID, id int64, actor accounts.AuditEntry) error {
+	var (
+		revoked sql.NullInt64
+		kind    string
+	)
+	err := tx.QueryRowContext(ctx, `SELECT revoked_at, kind FROM api_keys WHERE id = ? AND user_id = ?`, id, userID).Scan(&revoked, &kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil || revoked.Valid {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE api_keys SET revoked_at = ? WHERE id = ?`, db.Millis(s.now()), id); err != nil {
+		return err
+	}
+	actor.Action, actor.Target = "key.revoke", fmt.Sprintf("key:%d", id)
+	if kind == KindApp {
+		actor.Action = "oauth.disconnect"
+	}
+	return accounts.AuditTx(ctx, tx, actor)
 }
 
 // touch records a use of key id in memory.

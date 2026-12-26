@@ -358,7 +358,7 @@ A key without `items:read` gets `404` for every item it did not create (see [Sco
 
 ### Text: `GET` and `PUT /api/v1/items/{id}/content`
 
-Reads and replaces the text of a paste or gist. The link, title and other options stay the same. Other kinds get `400`.
+Reads and replaces the text of a paste or gist. The link, title and other options stay the same. `GET` also reads text files; other kinds get `400`.
 
 `GET` answers `{"content": "…", "name": "main.go", "lang": "Go"}` for a paste and `{"files": [{"name", "lang", "content"}, …]}` for a gist. You can change that and send it back with `PUT`, which answers with the item.
 

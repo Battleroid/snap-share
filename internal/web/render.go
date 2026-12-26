@@ -122,13 +122,14 @@ const (
 // and LayoutSite when not. share/player is a document of its own and never
 // renders a layout.
 var pageLayouts = map[string]string{
-	"share/unlock": LayoutAuth,
-	"secrets/open": LayoutAuth,
-	"share/x":      LayoutAuth,
-	"core/error":   LayoutAuth,
-	"share/item":   LayoutSite,
-	"share/gist":   LayoutSite,
-	"albums/album": LayoutSite,
+	"share/unlock":  LayoutAuth,
+	"secrets/open":  LayoutAuth,
+	"share/x":       LayoutAuth,
+	"core/error":    LayoutAuth,
+	"oauth/consent": LayoutAuth,
+	"share/item":    LayoutSite,
+	"share/gist":    LayoutSite,
+	"albums/album":  LayoutSite,
 }
 
 // layoutFor picks the frame for page name and principal p.
@@ -155,6 +156,7 @@ var navPrefixes = []struct{ path, key string }{
 	{"/notifications", "notifications"},
 	{"/settings/security", "settings/security"},
 	{"/settings/keys", "settings/keys"},
+	{"/settings/apps", "settings/apps"},
 	{"/settings/defaults", "settings/defaults"},
 	{"/settings/integrations", "settings/integrations"},
 	{"/settings/notifications", "settings/notifications"},

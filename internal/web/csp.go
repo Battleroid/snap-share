@@ -51,6 +51,15 @@ func (c *cspSet) policy(k CSPKind) string {
 	return c.app
 }
 
+// AllowFormTarget lets the page's forms end up at origin (scheme://host[:port])
+// besides this site. Browsers apply form-action to the redirects that answer a
+// form too, so the consent page needs it to send people back to the app. The
+// caller has checked origin's characters.
+func AllowFormTarget(h http.Header, origin string) {
+	const self = "form-action 'self'"
+	h.Set("Content-Security-Policy", strings.Replace(h.Get("Content-Security-Policy"), self, self+" "+origin, 1))
+}
+
 // RawContentCSP is the policy for user content served inline. sandbox gives the
 // response an opaque origin, so even an HTML or SVG file cannot run script or
 // read cookies.

@@ -1,0 +1,41 @@
+{{/* Settings › Connected apps: the MCP address to give an app, and the apps
+     that signed in with OAuth. API keys that use /mcp are under API keys. */}}
+{{define "content"}}{{$d := .Data}}
+<section class="pb-stack">
+  {{template "page.head" (dict "title" "Connected apps" "crumbs" (list (dict "label" "Settings" "href" "/settings/profile") (dict "label" "Connected apps")))}}
+  {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
+  {{if $d.Enabled}}
+  <div class="pb-card pb-stack app-form-col">
+    <p>Claude and other MCP apps can search, share and organize your items. Add this address as a custom connector in Claude, or run the command for Claude Code. You choose what the app may do when it signs in.</p>
+    {{template "pb.copy" (dict "id" "mcp-url" "label" "server address" "icon" "link" "value" $d.URL)}}
+    {{template "pb.copy" (dict "id" "mcp-command" "label" "claude code" "icon" "terminal" "value" $d.Command)}}
+  </div>
+  {{else}}{{template "pb.notice" (dict "status" "info" "title" "Connecting apps is turned off on this server" "body" "Apps listed here can't use your account while it is off.")}}{{end}}
+  {{if $d.Apps}}
+  <div class="pb-tablewrap">
+    <div class="pb-tablescroll" data-stack>
+      <table class="pb-table">
+        <thead><tr><th>App</th><th>May</th><th>Connected</th><th>Last used</th><th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>
+        <tbody>
+        {{range $d.Apps}}
+          <tr data-app="{{.ID}}">
+            <td class="app-nowrap"><span class="app-keyname"><span class="pb-table__name">{{.Name}}</span><span class="pb-mono app-quiet app-keyid">{{.Host}}</span></span></td>
+            <td class="app-nowrap"><button type="button" class="pb-btn pb-btn--ghost pb-btn--sm" popovertarget="app-scopes-{{.ID}}">{{len .Scopes}} {{plural (len .Scopes) "permission" "permissions"}}</button>
+              <div class="pb-popover" id="app-scopes-{{.ID}}" popover role="dialog" aria-label="Permissions of {{.Name}}"><p class="pb-popover__title">{{.Name}} may</p><dl class="pb-dl pb-dl--stack">{{range .Scopes}}<div><dt>{{.Name}}</dt><dd>{{.Hint}}</dd></div>{{end}}</dl></div></td>
+            <td class="pb-mono app-nowrap">{{template "pb.time" .CreatedAt}}</td>
+            <td class="pb-mono app-nowrap"><span{{with .LastIP}} title="from {{.}}"{{end}}>{{template "pb.time" .LastUsedAt}}</span></td>
+            <td class="pb-cell-actions">{{template "row.actions" (dict "id" (print "app-" .ID) "name" .Name "items" (list
+              (dict "label" "Disconnect…" "icon" "trash" "post" (print "/settings/apps/" .ID "/disconnect")
+                "confirm" (dict "title" (print "Disconnect " .Name "?") "body" "It loses access at once. What it made stays. It has to sign in again to come back." "action" "Disconnect"))))}}</td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "table.foot" (dict "total" (len $d.Apps) "one" "app" "many" "apps")}}
+  </div>
+  {{else}}
+  <div class="pb-card">{{template "page.empty" (dict "icon" "link" "title" "No apps connected" "body" "Apps you sign in to from Claude or another MCP client show up here.")}}</div>
+  {{end}}
+</section>
+{{end}}
