@@ -114,8 +114,8 @@ test("dashboard: search, type filter, bulk expiry, album from the selection, lig
   await expiry.getByRole("button", { name: "Set expiry" }).click();
   await expect(expiry).toBeHidden();
   await expect(page.locator(".pb-toast", { hasText: "Expiry set on 2 items." })).toBeVisible();
-  // The column reads relative ("in 6 days"); the absolute UTC time is the time element's title.
-  for (const i of [0, 1]) await expect(rows.nth(i).locator('[data-col="expires"] time')).toHaveAttribute("title", /^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
+  // The column reads relative ("in 6 days"); the kit moves the absolute UTC time from title to its tooltip.
+  for (const i of [0, 1]) await expect(rows.nth(i).locator('[data-col="expires"] time')).toHaveAttribute("data-tip", /^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
 
   // The selection survives a non-destructive action: "7 days and private" on the same rows needs no re-picking.
   await expect(count).toHaveText("2 selected");
