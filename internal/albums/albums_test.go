@@ -512,3 +512,34 @@ func TestAlbumView(t *testing.T) {
 		t.Errorf("album_prefs rows after delete: %d %v", n, err)
 	}
 }
+
+// The owner's album page takes dropped files, an empty album included; no
+// one else's does.
+func TestAlbumDropZone(t *testing.T) {
+	e := newEnv(t)
+	e.user("ann", 1)
+	e.user("bob", 2)
+	if err := items.BlockedExtensions.Set(context.Background(), e.s.App.Settings, []string{"exe"}); err != nil {
+		t.Fatal(err)
+	}
+	f := e.put("ann", "notes.txt", "words")
+	_, full := e.json("POST", "/api/v1/albums", map[string]any{"title": "Full", "items": []int64{id(f)}}, as("ann"))
+	_, empty := e.json("POST", "/api/v1/albums", map[string]any{"title": "Empty"}, as("ann"))
+	for _, al := range []map[string]any{full, empty} {
+		page := "/" + str(al, "slug")
+		_, body := e.do("GET", page, nil, as("ann"))
+		for _, want := range []string{"data-album-upload", `data-blocked="exe"`, `data-max="1000000000"`, "data-sortable", "js/album.js"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: the owner's page lacks %q", str(al, "title"), want)
+			}
+		}
+		if got, want := strings.Contains(body, "data-album-body hidden"), str(al, "title") == "Empty"; got != want {
+			t.Errorf("%s: list hidden %v", str(al, "title"), got)
+		}
+		for _, who := range []opt{func(*http.Request) {}, as("bob")} {
+			if _, body := e.do("GET", page, nil, who); strings.Contains(body, "data-album-upload") || strings.Contains(body, "data-drop") {
+				t.Errorf("%s: a visitor gets the drop zone", str(al, "title"))
+			}
+		}
+	}
+}

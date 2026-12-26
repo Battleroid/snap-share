@@ -84,6 +84,16 @@ type composerView struct {
 	Verified   bool
 }
 
+// DropLimits is what a drop zone checks before it sends a file: the user's
+// largest upload and the blocked extensions, comma-separated.
+func (s *Service) DropLimits(ctx context.Context, userID int64) (maxUpload int64, blocked string) {
+	maxUpload = MaxUploadBytes.Get(s.d.Settings)
+	if lim, err := s.userLimits(ctx, s.d.DB.R, userID); err == nil {
+		maxUpload = lim.maxUpload
+	}
+	return maxUpload, strings.Join(normList(BlockedExtensions.Get(s.d.Settings), "."), ",")
+}
+
 // Home renders the composer (the signed-in home page). It lists the newest
 // items, so it is for browser sessions only: an API key is answered as
 // anyone signed out would be.
@@ -95,17 +105,14 @@ func (s *Service) Home(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	prefs, _ := LoadPrefs(ctx, s.d.DB, p.UserID)
-	max := MaxUploadBytes.Get(s.d.Settings)
-	if lim, err := s.userLimits(ctx, s.d.DB.R, p.UserID); err == nil {
-		max = lim.maxUpload
-	}
+	max, blocked := s.DropLimits(ctx, p.UserID)
 	recent, _, err := s.ListOwned(ctx, p.UserID, 8, 0)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	v := composerView{
-		Prefs: prefs, MaxUpload: max, PartSize: PartSize, Blocked: strings.Join(normList(BlockedExtensions.Get(s.d.Settings), "."), ","),
+		Prefs: prefs, MaxUpload: max, PartSize: PartSize, Blocked: blocked,
 		Host: s.d.Cfg.PublicURL.Host, Languages: render.Languages(), Expiries: expiryOptions(), Visibility: visibilityOptions,
 		Recent: s.rows(ctx, recent), Verified: p.EmailVerified,
 	}

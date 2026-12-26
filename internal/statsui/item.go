@@ -41,6 +41,7 @@ type eventRow struct {
 	Bot      string
 }
 
+// overrideOption is one choice of a control on the page.
 type overrideOption struct {
 	Value, Label string
 }

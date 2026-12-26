@@ -7,9 +7,14 @@
 // the tiles when they did not. Rename (tile menu) changes the member's name
 // in place: its title, or a file's name when it has no title, so what is
 // renamed is what the tile shows; the album heading renames the album.
+// Files dropped on the page upload (js/upload.js) with the owner's defaults;
+// once all are up they join the album in the order they were picked, and
+// their tiles come from the page the server renders.
 
 import { pbNoticeInto, pbToast } from "../vendor/patchbay/patchbay.mjs";
 import { startRename } from "./inline-rename.js";
+import { init as bind } from "./kit.js";
+import { dropZone, uploads } from "./upload.js";
 
 const root = document.querySelector("[data-album]");
 const list = root?.querySelector("[data-sortable]");
@@ -46,9 +51,15 @@ function init(root, list) {
       box.dataset.albumError = "";
       list.closest("[data-imageviewer]").before(box);
     }
+    box.hidden = false;
     pbNoticeInto(box, { variant: "down", title: msg, dismissible: true });
   }
-  const clearError = () => root.querySelector("[data-album-error]")?.remove();
+  const clearError = () => {
+    const box = root.querySelector("[data-album-error]");
+    if (!box) return;
+    box.hidden = true;
+    box.replaceChildren();
+  };
 
   // Puts the tiles in the given order of member ids.
   function arrange(order) {
@@ -120,6 +131,63 @@ function init(root, list) {
     menu?.focus();
   });
   syncMenus();
+
+  const area = root.querySelector("[data-album-upload]");
+  if (area) {
+    const zone = area.querySelector("[data-drop]");
+    let batch = []; // uploaded, not in the album yet
+    dropZone(zone, uploads(zone, area.querySelector("[data-upq]"), {
+      onUploaded: (item, _file, order) => { batch.push({ item, order }); },
+      onSettled: () => {
+        const add = batch.sort((a, b) => a.order - b.order).map((b) => b.item);
+        batch = [];
+        if (add.length) addUploaded(add);
+      },
+    }));
+  }
+
+  async function addUploaded(added) {
+    const err = await change({ add: added.map((i) => i.id) });
+    const one = added.length === 1;
+    const what = one ? added[0].name : `${added.length} files`;
+    if (err) return fail(`${what} uploaded, but not added to the album: ${err} ${one ? "It is" : "They are"} in Items.`);
+    clearError();
+    pbToast({ status: "ok", title: `Added ${what} to the album` });
+    await showNew();
+  }
+
+  // Puts the members the page does not have yet after its tiles, and brings
+  // the album's cover and details up to date.
+  async function showNew() {
+    let doc;
+    try {
+      const res = await fetch(location.href, { credentials: "same-origin" });
+      if (!res.ok) throw new Error();
+      doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    } catch {
+      location.reload();
+      return;
+    }
+    const have = new Set(ids());
+    for (const li of doc.querySelectorAll("[data-album] [data-sortable] > [data-member]")) {
+      if (have.has(Number(li.dataset.member))) continue;
+      list.append(li);
+      bind(li);
+      globalThis.htmx?.process(li); // a preview still being made polls
+    }
+    saved = ids();
+    root.querySelector("[data-album-empty]")?.remove();
+    root.querySelector("[data-album-body]").hidden = false;
+    const head = root.querySelector(".app-album-head");
+    const fresh = doc.querySelector(".app-album-head");
+    head.querySelector(".app-album-cover")?.remove();
+    const cover = fresh?.querySelector(".app-album-cover");
+    if (cover) head.prepend(cover);
+    const details = fresh?.querySelector("dl");
+    if (details) head.querySelector("dl").replaceWith(details);
+    bind(head); // the details' relative time
+    syncMenus();
+  }
 }
 
 // renameTile opens the rename field in place of the tile's name. A saved

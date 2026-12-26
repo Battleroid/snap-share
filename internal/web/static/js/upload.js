@@ -1,8 +1,8 @@
 // DropZone and resumable uploads for the composer.
 //
-// While the Upload tab is open the whole page is the drop target (an
-// enter/leave counter keeps the "over" state steady while the pointer crosses
-// child elements), and an image pasted from the clipboard is uploaded too.
+// While the Upload tab is open the whole page is the drop target, and an
+// image pasted from the clipboard is uploaded too. The album page uses the
+// same drop target and queue (dropZone and uploads, js/album.js).
 // Each file is declared (POST /api/v1/uploads), sent in parts (PUT ?offset=,
 // resuming from the server's offset after a 409 or a dropped connection) and
 // completed. The kit UploadQueue shows a row per file and reports its clicks:
@@ -256,23 +256,20 @@ function showOffer(box, set) {
   albumPrompt(box, set);
 }
 
-function init(zone) {
+// dropZone makes zone (a kit DropZone) take files: browsed, or dropped
+// anywhere on the page while active() is true (an enter/leave counter keeps
+// the "over" state steady while the pointer crosses child elements). accept
+// gets the files. A drag that began on the page itself (a picture on a tile,
+// which browsers also offer as a file) is not an upload.
+export function dropZone(zone, accept, { active = () => true } = {}) {
   const input = zone.querySelector("input[type=file]");
   const icn = zone.querySelector(".pb-drop__icon");
   const title = zone.querySelector(".pb-drop__title");
   const hint = zone.querySelector(".pb-drop__hint");
-  const files = document.querySelector("[data-filelist]");
-  const queueBox = files.querySelector("[data-upq]");
-  const done = files.querySelector("[data-uploaded]");
-  const offers = document.querySelector("[data-album-offers]");
   const idleTitle = title.textContent;
   const idleHint = [...hint.childNodes].map((n) => n.cloneNode(true));
-  const max = () => Number(zone.dataset.max) || Infinity;
-  const blocked = new Set((zone.dataset.blocked || "").split(",").filter(Boolean));
-  const offer = albumSet();
   let depth = 0;
-  // The kit binds the queue on load; do it now in case this ran first.
-  bind(queueBox);
+  let own = false;
 
   const setIcon = (name) => { icn.className = `pb-icon pb-icon--${name} pb-drop__icon`; };
   const idle = () => {
@@ -286,15 +283,11 @@ function init(zone) {
     setIcon("download");
     title.textContent = n > 0 ? `Release to upload ${n} ${n === 1 ? "file" : "files"}` : "Release to upload";
   };
-
-  // The page takes drops and pastes only while the Upload tab is open. The
-  // composer's Secret tab has its own drop zone; the page-wide target must
-  // never catch those files (they would be uploaded unencrypted).
-  const panel = document.getElementById("panel-upload");
-  const uploadOpen = () => !!panel && !panel.hidden;
-  const hasFiles = (e) => uploadOpen() && [...(e.dataTransfer?.types || [])].includes("Files");
+  const hasFiles = (e) => active() && !own && [...(e.dataTransfer?.types || [])].includes("Files");
   const count = (e) => [...(e.dataTransfer?.items || [])].filter((i) => i.kind === "file").length;
 
+  window.addEventListener("dragstart", () => { own = true; });
+  window.addEventListener("dragend", () => { own = false; });
   window.addEventListener("dragenter", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
@@ -320,32 +313,23 @@ function init(zone) {
     accept([...input.files]);
     input.value = "";
   });
+}
 
-  // Pasting an image (a screenshot, a copied picture) uploads it. Only files
-  // on the clipboard count, never while typing in a field, and never while
-  // another tab is open (the Secret tab must not upload unencrypted).
-  document.addEventListener("paste", (e) => {
-    if (!uploadOpen()) return;
-    const t = e.target;
-    if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) return;
-    const pasted = [...(e.clipboardData?.files || [])];
-    if (!pasted.length) return;
-    e.preventDefault();
-    accept(pasted.map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], pastedName(f, i), { type: f.type }))));
-  });
+// uploads sends files through queueBox (a kit UploadQueue), two at a time,
+// under zone's limits (data-max, data-blocked). onUploaded(item, file, order)
+// runs as each one finishes (order is its place among the picked files);
+// onSettled() runs when nothing is left to send. It returns accept(files).
+export function uploads(zone, queueBox, { onUploaded = () => {}, onSettled = () => {} } = {}) {
+  const max = () => Number(zone.dataset.max) || Infinity;
+  const blocked = new Set((zone.dataset.blocked || "").split(",").filter(Boolean));
+  // The kit binds the queue on load; do it now in case this ran first.
+  bind(queueBox);
 
   // jobs maps a queue row to its file's job: { file, it, order, upload, ctl, reason }.
   const jobs = new Map();
   const queue = [];
   let running = 0;
   let picks = 0;
-
-  function pastedName(f, i) {
-    const ext = (f.type.split("/")[1] || "png").split("+")[0];
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, "0");
-    return `pasted-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${i ? `-${i + 1}` : ""}.${ext}`;
-  }
 
   // refuse says why a file will not be sent, or "".
   function refuse(f) {
@@ -399,17 +383,14 @@ function init(zone) {
     try {
       const item = await uploadFile(file, { signal: job.ctl.signal, onProgress: progress, onProcessing: () => it.process(), state: job.upload });
       it.done();
-      const thumb = file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
-      done.hidden = false;
-      done.prepend(resultRow(item, thumb));
-      addRecent(item);
-      if (offers && offer.add(item, job.order)) showOffer(offers, offer);
+      onUploaded(item, file, job.order);
     } catch (err) {
       // A canceled row is the kit's: Retry and Remove are on it.
       if (!err.canceled) it.fail(err.message);
     } finally {
       job.ctl = null;
       tidy();
+      if (queueBox.pbActive() === 0) onSettled();
     }
   }
 
@@ -433,6 +414,52 @@ function init(zone) {
     pump();
   });
   queueBox.addEventListener("pb:remove", (e) => { jobs.delete(e.detail); });
+
+  return accept;
+}
+
+function init(zone) {
+  const files = document.querySelector("[data-filelist]");
+  const queueBox = files.querySelector("[data-upq]");
+  const done = files.querySelector("[data-uploaded]");
+  const offers = document.querySelector("[data-album-offers]");
+  const offer = albumSet();
+  const accept = uploads(zone, queueBox, {
+    onUploaded(item, file, order) {
+      const thumb = file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
+      done.hidden = false;
+      done.prepend(resultRow(item, thumb));
+      addRecent(item);
+      if (offers && offer.add(item, order)) showOffer(offers, offer);
+    },
+  });
+
+  // The page takes drops and pastes only while the Upload tab is open. The
+  // composer's Secret tab has its own drop zone; the page-wide target must
+  // never catch those files (they would be uploaded unencrypted).
+  const panel = document.getElementById("panel-upload");
+  const uploadOpen = () => !!panel && !panel.hidden;
+  dropZone(zone, accept, { active: uploadOpen });
+
+  // Pasting an image (a screenshot, a copied picture) uploads it. Only files
+  // on the clipboard count, never while typing in a field, and never while
+  // another tab is open (the Secret tab must not upload unencrypted).
+  document.addEventListener("paste", (e) => {
+    if (!uploadOpen()) return;
+    const t = e.target;
+    if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) return;
+    const pasted = [...(e.clipboardData?.files || [])];
+    if (!pasted.length) return;
+    e.preventDefault();
+    accept(pasted.map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], pastedName(f, i), { type: f.type }))));
+  });
+
+  function pastedName(f, i) {
+    const ext = (f.type.split("/")[1] || "png").split("+")[0];
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `pasted-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${i ? `-${i + 1}` : ""}.${ext}`;
+  }
 }
 
 const drop = globalThis.document?.querySelector("#panel-upload [data-drop]");

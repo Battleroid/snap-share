@@ -22,6 +22,7 @@
         <div class="app-share-tools">
           {{template "item.share" (dict "url" $d.URL "id" "share")}}
           {{with .Download}}{{template "page.action" (dict "label" "Download" "icon" "download" "href" . "small" true)}}{{end}}
+          {{if .CanAlbum}}{{template "page.action" (dict "label" "Add to album" "icon" "folder" "small" true "attrs" (dict "data-item-album" $d.Item.ID))}}{{end}}
           {{template "confirm" (dict "post" .Delete "label" "Delete…" "icon" "trash" "title" (print "Delete " $d.Name "?") "body" "Its link stops working and its files are removed. Albums lose it. This cannot be undone." "action" "Delete")}}
         </div>
         {{with .Renames}}<div class="app-renames">{{range .}}{{template "item.rename" (dict "label" .Label "field" .Field "value" .Value "url" .URL)}}{{end}}</div>{{end}}
@@ -29,6 +30,7 @@
       </div>
     </section>
     {{template "item.edit" (dict "host" .Host)}}
+    {{if .CanAlbum}}{{template "album.add" (dict "id" "item-album" "options" .AlbumList "single" true)}}{{end}}
     {{end}}
     <div class="pb-toolbar">
       {{if $d.Owner}}<p class="pb-note app-grow">Your own visits are not counted.</p>{{else}}<div class="app-grow">{{template "pb.notice" (dict "title" "Totals only" "body" "Visitor details are shown to the owner only.")}}</div>{{end}}

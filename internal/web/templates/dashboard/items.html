@@ -195,19 +195,7 @@
   </form>
 </dialog>
 
-<dialog class="pb-dialog" id="dash-album" aria-labelledby="dash-album-title">
-  <form method="dialog" data-bulk-form="album">
-    {{template "dash.dialoghead" (dict "id" "dash-album" "title" "Add to album")}}
-    <div class="pb-dialog__body app-stack">
-      <p><span data-count></span>. Their own links and settings stay as they are.</p>
-      <div class="pb-field"><label class="pb-field__label" for="dash-album-select">album</label>
-        <span class="pb-select"><select id="dash-album-select" name="album_id" data-album-select>{{range $d.AlbumList}}<option value="{{.Value}}"{{if and $d.AddTo (eq .Value (print $d.AddTo.ID))}} selected{{end}}>{{.Label}}</option>{{end}}<option value="new"{{if not $d.AlbumList}} selected{{end}}>New album</option></select></span></div>
-      <div data-album-new{{if $d.AlbumList}} hidden{{end}}>{{template "pb.field" (dict "label" "name" "name" "title" "maxlength" 200 "placeholder" "Untitled")}}</div>
-      {{template "dash.error"}}
-    </div>
-    {{template "dash.dialogfoot" (dict "label" "Add to album")}}
-  </form>
-</dialog>
+{{$to := ""}}{{with $d.AddTo}}{{$to = print .ID}}{{end}}{{template "album.add" (dict "id" "dash-album" "options" $d.AlbumList "selected" $to)}}
 
 <dialog class="pb-dialog" id="dash-tags" aria-labelledby="dash-tags-title">
   <form method="dialog" data-bulk-form="tags">

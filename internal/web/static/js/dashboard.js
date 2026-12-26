@@ -9,6 +9,7 @@
 
 import { pbToast as toast, pbNoticeInto, pbBusy, pbPlace } from "../vendor/patchbay/patchbay.mjs";
 import { api } from "./api.js";
+import { albumChange, syncAlbum } from "./album-add.js";
 import { openEdit } from "./item-edit.js";
 import { setFieldError, clearFieldErrors } from "./field-error.js";
 
@@ -216,12 +217,6 @@ function openBulk(id) {
   dlg.showModal();
 }
 
-function syncAlbum(form) {
-  const sel = $("[data-album-select]", form);
-  $("[data-album-new]", form).hidden = sel.value !== "new";
-}
-on("change", "[data-album-select]", (_e, sel) => syncAlbum(sel.form));
-
 on("click", "[data-bulk-open]", (_e, b) => {
   single = null;
   openBulk(b.dataset.bulkOpen);
@@ -246,20 +241,12 @@ on("submit", "[data-bulk-form]", async (e, form) => {
   const dlg = form.closest("dialog");
   const el = form.elements;
   let action = form.dataset.bulkForm;
-  const params = {};
+  let params = {};
   switch (action) {
     case "set_expiry": params.expires = el.expires.value; break;
     case "set_visibility": params.visibility = el.visibility.value; break;
     case "set_password": params.password = el.password.value; break;
-    case "album":
-      if (el.album_id.value === "new") {
-        action = "new_album";
-        params.title = el.title.value;
-      } else {
-        action = "add_to_album";
-        params.album_id = Number(el.album_id.value);
-      }
-      break;
+    case "album": ({ action, params } = albumChange(form)); break;
     case "tags":
       action = el.mode.value;
       params.tags = split(el.tags.value);

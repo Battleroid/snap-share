@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,10 +22,13 @@ type itemOwner struct {
 	Details  []map[string]any // page.dl pairs
 	JSON     string           // the Edit drawer's item (item-edit.js)
 	Host     string
-	Delete   string        // POST target of Delete
-	Download string        // "" for links and albums
-	Rename   bool          // a file: the header has Rename (the drawer on its file name)
-	Renames  []renameField // the inline title and, for a file, file name (js/inline-rename.js)
+	Delete   string // POST target of Delete
+	Download string // "" for links and albums
+	Rename   bool   // a file: the header has Rename (the drawer on its file name)
+	// Add to album (not for an album): the albums the item is not in yet.
+	CanAlbum  bool
+	AlbumList []overrideOption
+	Renames   []renameField // the inline title and, for a file, file name (js/inline-rename.js)
 }
 
 // renameField is one name the owner can change in place (item.rename).
@@ -74,6 +78,18 @@ func (s *Service) ownerItem(r *http.Request, it *items.Item, userID int64) (*ite
 		var err error
 		if inAlbums, err = s.d.Albums(ctx, userID, it.ID); err != nil {
 			return nil, err
+		}
+	}
+	if s.d.AlbumList != nil && it.Kind != items.KindAlbum {
+		o.CanAlbum = true
+		all, err := s.d.AlbumList(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range all {
+			if !slices.ContainsFunc(inAlbums, func(in *items.Item) bool { return in.ID == a.Album.ID }) {
+				o.AlbumList = append(o.AlbumList, overrideOption{Value: strconv.FormatInt(a.Album.ID, 10), Label: a.Album.Name()})
+			}
 		}
 	}
 	url := s.d.Items.PublicURL(it.Slug)

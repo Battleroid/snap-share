@@ -104,7 +104,7 @@ The old `/dashboard/items/{id}/stats` redirects to it. It has:
   - when it was uploaded, when it expires and what happens then;
   - its tags and the albums it is in;
   - the sha256;
-- **Copy link**, the QR code, **Download** (files, pastes and gists) and **Delete…**, which asks first;
+- **Copy link**, the QR code, **Download** (files, pastes and gists), **Add to album** (one it is not in yet, or a new one; not for an album) and **Delete…**, which asks first;
 - tiles for the chosen window (7, 30 or 90 days): views, unique visitors, previews, and what applies to the kind (downloads, plays and embeds for files, clicks for short links), each with its daily trend;
 - views and visitors per day as a chart (hover a day for its date and counts, drag to zoom);
 - the top referring sites, preview bots and browsers/OS in the window;

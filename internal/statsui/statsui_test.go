@@ -592,12 +592,15 @@ func TestItemPageControls(t *testing.T) {
 	e.exec(`INSERT INTO item_tags (item_id, tag_id) VALUES (10, 1)`)
 	e.exec(`INSERT INTO items (id, owner_id, kind, slug, title, created_at, updated_at) VALUES (13, 1, 'album', 'trip', 'Trip <2026>', 1, 1)`)
 	e.exec(`INSERT INTO album_items (album_id, item_id, position, added_at) VALUES (13, 10, 0, 1)`)
+	e.exec(`INSERT INTO items (id, owner_id, kind, slug, title, created_at, updated_at) VALUES (14, 1, 'album', 'other', 'Other', 1, 1)`)
+	e.exec(`INSERT INTO items (id, owner_id, kind, slug, title, created_at, updated_at) VALUES (15, 2, 'album', 'bobs-album', 'Bobs', 1, 1)`)
 
 	_, page := e.do("GET", "/dashboard/items/10", nil, as("ann"))
 	for _, want := range []string{
 		`data-item-edit=""`, `data-item="{&#34;id&#34;:10,`, `&#34;tags&#34;:[&#34;travel&#34;]`, `id="item-edit"`,
 		`action="/dashboard/items/10/delete"`, `data-confirm="Delete photo.jpg?"`, `id="share" data-sharelink="`,
 		"<dt>link</dt>", "/pic</span>", "<dt>tags</dt><dd>travel</dd>",
+		`data-item-album="10"`, `id="item-album"`, `<option value="14">Other</option>`,
 		`<a class="pb-link" href="/dashboard/items/13">Trip &lt;2026&gt;</a>`, `href="/dashboard">Items</a>`,
 	} {
 		if !strings.Contains(page, want) {
@@ -605,11 +608,21 @@ func TestItemPageControls(t *testing.T) {
 		}
 	}
 
+	// Add to album offers the owner's albums the item is not in; an album has no such button.
+	for _, never := range []string{`<option value="13">`, `<option value="15">`} {
+		if strings.Contains(page, never) {
+			t.Errorf("Add to album offers %q", never)
+		}
+	}
+	if _, al := e.do("GET", "/dashboard/items/13", nil, as("ann")); strings.Contains(al, "data-item-album") || strings.Contains(al, "item-album") {
+		t.Error("an album's page has Add to album")
+	}
+
 	res, admin := e.do("GET", "/dashboard/items/10", nil, as("root"))
 	if res.StatusCode != 200 {
 		t.Fatalf("admin page: %d", res.StatusCode)
 	}
-	for _, never := range []string{"data-item-edit", "item-edit", "/delete", "Copy link", "<dt>link</dt>", "photo.jpg", "/pic", "travel", "Trip"} {
+	for _, never := range []string{"data-item-edit", "item-edit", "item-album", "/delete", "Copy link", "<dt>link</dt>", "photo.jpg", "/pic", "travel", "Trip"} {
 		if strings.Contains(admin, never) {
 			t.Errorf("admin page shows %q", never)
 		}
