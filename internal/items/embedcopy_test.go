@@ -3,6 +3,7 @@ package items_test
 import (
 	"context"
 	"io"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Battleroid/snap-share/internal/items"
+	"github.com/Battleroid/snap-share/internal/testutil"
 )
 
 // blob stores data and returns its key.
@@ -58,6 +60,24 @@ func wantHead(t *testing.T, name, h string, want, not []string) {
 		if strings.Contains(h, n) {
 			t.Errorf("%s: head has %s\n%s", name, n, h)
 		}
+	}
+}
+
+// With a separate raw domain, the card's URLs must answer there: a redirect
+// to the app comes straight back, and the chat app gives up.
+func TestEmbedCopyRawOrigin(t *testing.T) {
+	e := newEnv(t, testutil.Env("RAW_URL", "https://raw.test"))
+	e.user("ann", 1, true)
+	e.svc.SetEmbedJobs(func(context.Context, int64) error { return nil })
+	vid := e.put("ann", "capture.mp4", fakeMP4, "")
+	slug := str(vid, "slug")
+	e.thumb(num(vid, "id"))
+	e.exec(`UPDATE items SET size = 324396519 WHERE slug = ?`, slug)
+	e.setCopy(slug, items.EmbedCopy{State: items.EmbedCopied, Key: e.blob("copy"), MIME: "video/mp4", Size: 4, Width: 1280, Height: 720})
+	wantHead(t, "copy", e.head(slug), []string{ogMeta("og:video", "https://raw.test/"+slug+"/embed")}, nil)
+	res, body := e.do("GET", "/"+slug+"/embed", nil, func(r *http.Request) { r.Host = "raw.test" })
+	if res.StatusCode != http.StatusOK || body != "copy" {
+		t.Errorf("copy on the raw origin: %d %q to %q", res.StatusCode, body, res.Header.Get("Location"))
 	}
 }
 

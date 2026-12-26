@@ -10,7 +10,7 @@ import (
 // Requests whose Host is raw's host reach the app only for
 //
 //	GET|HEAD /{slug}.{ext}
-//	GET|HEAD /{slug}/raw, /download, /thumb, /preview
+//	GET|HEAD /{slug}/raw, /download, /thumb, /preview, /embed
 //
 // (with or without a signature in the query). Every other GET or HEAD is
 // redirected to the same path and query on publicOrigin; other methods get
@@ -55,7 +55,7 @@ func rawContentPath(p string) bool {
 	first, rest, sub := strings.Cut(p, "/")
 	if sub {
 		switch rest {
-		case "raw", "download", "thumb", "preview":
+		case "raw", "download", "thumb", "preview", "embed":
 			return first != "" && !strings.Contains(first, ".")
 		}
 		return false
