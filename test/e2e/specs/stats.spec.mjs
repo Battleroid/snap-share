@@ -224,17 +224,20 @@ test("the item page edits and deletes its item, and Manage on the share page lea
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   const details = page.locator(".app-itemcard dl");
   await expect(details).toContainText(item.slug);
-  await expect(details).toContainText("unlisted");
+  // composer.spec.mjs changes this account's default visibility for a moment
+  // and may be running now, so either can be what the upload got.
+  await expect(details).toContainText(/visibility(unlisted|private)/);
+  const next = /visibilityprivate/.test(await details.textContent()) ? "unlisted" : "private";
 
   // Edit: the same drawer as the dashboard's; a save reloads the page.
   await page.getByRole("button", { name: "Edit" }).click();
   const drawer = page.locator("#item-edit");
   await expect(drawer).toBeVisible();
   await drawer.locator('input[name="title"]').fill("Renamed on its page");
-  await drawer.locator('select[name="visibility"]').selectOption("private");
+  await drawer.locator('select[name="visibility"]').selectOption(next);
   await drawer.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Renamed on its page");
-  await expect(details).toContainText("private");
+  await expect(details).toContainText(`visibility${next}`);
   await expect(page.locator(".pb-toast", { hasText: "Saved" })).toBeVisible(); // the reload does not lose it
   await expect(page.getByRole("button", { name: "Edit" })).not.toHaveClass(/pb-btn--primary/); // not the blue of the range switch beside it
 

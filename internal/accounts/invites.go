@@ -14,6 +14,7 @@ import (
 
 	"github.com/Battleroid/snap-share/internal/auth"
 	"github.com/Battleroid/snap-share/internal/db"
+	"github.com/Battleroid/snap-share/internal/listquery"
 )
 
 // Invite is an invite link's record. The token is stored as its SHA-256
@@ -253,20 +254,67 @@ func useInviteTx(ctx context.Context, tx *sql.Tx, raw string, now time.Time) (*I
 	return scanInvite(tx.QueryRowContext(ctx, `SELECT `+inviteCols+` FROM invites i LEFT JOIN users u ON u.id = i.created_by WHERE i.id = ?`, id))
 }
 
+// InviteFilter selects invites for InvitePage.
+type InviteFilter struct {
+	Query  listquery.Query // parsed by InviteList
+	Order  listquery.Order
+	Limit  int
+	Offset int
+}
+
+// InviteList is what the admin invites list filters and sorts by. The states
+// are Invite.State's, in the same order of precedence.
+var InviteList = &listquery.Schema{
+	Keys: []listquery.Key{
+		{Name: "state", Desc: "active, used, expired, revoked", Type: listquery.Enum,
+			Values: []string{InviteActive, InviteUsed, InviteExpired, InviteRevoked}, Cond: map[string]string{
+				InviteActive:  "NOT " + finishedSQL,
+				InviteUsed:    "i.revoked_at IS NULL AND i.uses >= i.max_uses",
+				InviteExpired: "i.revoked_at IS NULL AND i.uses < i.max_uses AND i.expires_at <= ?",
+				InviteRevoked: "i.revoked_at IS NOT NULL",
+			}},
+		{Name: "creator", Desc: "username, or cli", Expr: "u.username", Cond: map[string]string{"cli": "i.created_by IS NULL"}},
+		{Name: "role", Desc: "user, admin", Type: listquery.Enum, Values: []string{"user", "admin"}, Expr: "i.role"},
+	},
+	Text: []string{"i.label", "i.email"},
+	Sorts: []listquery.Sort{
+		{Key: "created", Expr: "i.created_at", DescFirst: true, Asc: "oldest first", Desc: "newest first"},
+		{Key: "invite", Expr: "coalesce(i.label, i.email) COLLATE NOCASE", Nullable: true, Asc: "invite A–Z", Desc: "invite Z–A"},
+		{Key: "uses", Expr: "i.uses", DescFirst: true, Asc: "fewest uses", Desc: "most uses"},
+		{Key: "expires", Expr: "i.expires_at", Asc: "expires first", Desc: "expires last"},
+		{Key: "creator", Expr: "u.username", Nullable: true, Asc: "creator A–Z", Desc: "creator Z–A"},
+	},
+	Default: "-created",
+	Tie:     "i.id DESC",
+}
+
+// InvitePage returns a page of invites, newest first unless f orders them,
+// and the number matching.
+func (s *Store) InvitePage(ctx context.Context, f InviteFilter) ([]Invite, int, error) {
+	where, args := f.Query.Where(s.now())
+	var total int
+	if err := s.db.R.QueryRowContext(ctx, `SELECT count(*) FROM invites i LEFT JOIN users u ON u.id = i.created_by WHERE `+where, args...).Scan(&total); err != nil { // #nosec G202 -- where is built from InviteList's constants
+		return nil, 0, err
+	}
+	list, err := s.listInvites(ctx, where+f.Order.OrderBy(InviteList), f.Limit, f.Offset, args...)
+	return list, total, err
+}
+
 // ListInvites returns the newest invites first.
 func (s *Store) ListInvites(ctx context.Context, limit int) ([]Invite, error) {
-	return s.listInvites(ctx, `1`, limit)
+	return s.listInvites(ctx, `1`+listquery.Order{}.OrderBy(InviteList), limit, 0)
 }
 
 // ListActiveInvites returns the newest invites that are not finished,
 // including those whose creator is no longer an admin.
 func (s *Store) ListActiveInvites(ctx context.Context, limit int) ([]Invite, error) {
-	return s.listInvites(ctx, `NOT `+finishedSQL, limit, db.Millis(s.now()))
+	return s.listInvites(ctx, `NOT `+finishedSQL+listquery.Order{}.OrderBy(InviteList), limit, 0, db.Millis(s.now()))
 }
 
-func (s *Store) listInvites(ctx context.Context, where string, limit int, args ...any) ([]Invite, error) {
+// listInvites reads the invites matching where, which ends in an ORDER BY.
+func (s *Store) listInvites(ctx context.Context, where string, limit, offset int, args ...any) ([]Invite, error) {
 	rows, err := s.db.R.QueryContext(ctx, `SELECT `+inviteCols+` FROM invites i LEFT JOIN users u ON u.id = i.created_by
-		WHERE `+where+` ORDER BY i.created_at DESC, i.id DESC LIMIT ?`, append(args, limit)...) // #nosec G202 -- where is a constant from this package
+		WHERE `+where+` LIMIT ? OFFSET ?`, append(args, limit, offset)...) // #nosec G202 -- where is a constant from this package
 	if err != nil {
 		return nil, err
 	}

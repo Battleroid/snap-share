@@ -542,14 +542,16 @@ A user looks like this. `quota_bytes` and `max_upload_bytes` are `null` when the
 
 | Request | Does |
 |---|---|
-| `GET /admin/users?q=&limit=50&offset=0` | `{"users": [...], "total": N}`; `q` matches the username or email |
+| `GET /admin/users?q=&sort=&limit=50&offset=0` | `{"users": [...], "total": N}`; `sort` is `user`, `items`, `storage` or `signin` |
 | `GET /admin/users/{id}` | one user |
 | `POST /admin/users` | create: `{"username", "email"?, "role"?, "quota_bytes"?, "max_upload_bytes"?}` |
 | `PATCH /admin/users/{id}` | change any of `role`, `status` (`active` or `disabled`), `quota_bytes`, `max_upload_bytes` (`null` for the site default) |
 | `DELETE /admin/users/{id}` | delete the user with their items and secrets: `{"deleted": true, "items": N, "secrets": N}` |
 | `POST /admin/users/{id}/reset` | a new set-password link: `{"emailed": true}`, or `{"emailed": false, "link": "…"}` |
 | `POST /admin/secrets/burn` | `{"link": "https://…/s/…"}` or `{"id": "…"}`: `{"id", "state"}` |
-| `GET /admin/audit?action=&actor=&from=&to=&limit=&offset=` | `{"entries": [...], "total": N}`, newest first |
+| `GET /admin/audit?q=&sort=&limit=&offset=` | `{"entries": [...], "total": N}`, newest first; `sort` is `date`, `action`, `actor` or `ip`. `action`, `actor`, `from` and `to` still work as parameters of their own |
+
+`q` takes the same filters as the admin pages, such as `role:admin -status:disabled` ([admin.md](admin.md#filtering-and-sorting)); put `-` before a `sort` to turn it around. What the pages would ignore with a notice gives `400` here.
 
 Creating a user answers `201` with `{"user": {...}, "emailed": bool}`, plus `"link"` (the set-password link, shown once) when it was not emailed. Invalid fields give `422` naming the field; a taken username or address gives `422` too.
 

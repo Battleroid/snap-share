@@ -1,9 +1,19 @@
 // Admin pages: settings Switches that apply at once, the burn-a-secret form,
 // which drops the #key part of a pasted link before anything is sent, the
 // delete-user dialog opened by the users list, and the invites list's
-// Copy link and active/all filter.
+// Copy link.
 
 import { pbToast } from "../vendor/patchbay/patchbay.mjs";
+
+// Back and Forward between filtered lists load the page afresh, so what runs
+// once per page below (the burn form's #key removal) always runs.
+if (window.htmx) window.htmx.config.refreshOnHistoryMiss = true;
+
+// Bulk delete: the question says how many items are checked.
+document.addEventListener("pb:select", (e) => {
+  const b = document.querySelector("button[data-bulk-delete]");
+  if (b) b.dataset.confirm = `Delete ${e.detail.count} ${e.detail.count === 1 ? "item" : "items"}?`;
+});
 
 // Switches: input.pb-switch[data-setting] posts {key, value} to
 // /admin/settings/apply. Same-origin fetches pass the CSRF check; the

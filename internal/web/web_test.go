@@ -355,6 +355,7 @@ func TestKitControlRules(t *testing.T) {
 		`<button class="{{$c}}">x</button>`,
 		`{{/* <button>in a comment</button> */}}`,
 		`<div class="pb-otp" data-otp><input inputmode="numeric" maxlength="1"></div>`,
+		`<div class="pb-qf" data-qf><div class="pb-qf__box"><input name="q"></div></div>`,
 	}
 	for _, src := range good {
 		if v := kitControlViolations("x.html", src); len(v) != 0 {
@@ -517,7 +518,7 @@ func kitControlChunk(name, src string) []string {
 			switch {
 			case typ == "date" || typ == "time" || typ == "datetime-local" || typ == "color":
 				bad("use the kit DatePicker, TimePicker or ColorPicker")
-			case textLike[typ] && !inside("", "pb-input", "pb-otp", "pb-code", "pb-cmd__search"):
+			case textLike[typ] && !inside("", "pb-input", "pb-otp", "pb-code", "pb-cmd__search", "pb-qf__box"):
 				bad("text-like input outside .pb-input")
 			case (typ == "checkbox" || typ == "radio") && !hasClass(class, "pb-check", "pb-switch", "pb-radio") && !inside("", "pb-seg"):
 				bad("checkbox or radio without pb-check, pb-switch or pb-radio, outside a pb-seg")

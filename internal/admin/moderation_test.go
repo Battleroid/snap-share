@@ -3,6 +3,7 @@ package admin_test
 import (
 	"encoding/json"
 	"errors"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -191,11 +192,11 @@ func TestInviteRemoveAndFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page := e.get("/admin/invites", as("root"))
-	if !strings.Contains(page, ">keep<") || strings.Contains(page, ">drop<") || !strings.Contains(page, `value="active" checked`) {
+	if !strings.Contains(page, ">keep<") || strings.Contains(page, ">drop<") || !strings.Contains(page, `name="q" value="state:active"`) {
 		t.Error("the default list is not active only")
 	}
 	_, page = e.get("/admin/invites?show=all", as("root"))
-	if !strings.Contains(page, ">drop<") || !strings.Contains(page, ">expired<") || !strings.Contains(page, "Remove this invite?") || !strings.Contains(page, `value="all" checked`) {
+	if !strings.Contains(page, ">drop<") || !strings.Contains(page, ">expired<") || !strings.Contains(page, "Remove this invite?") || !strings.Contains(page, `name="q" value=""`) {
 		t.Error("all does not show the expired invite with Remove")
 	}
 	if res, _ := e.post("/admin/invites/"+drop+"/remove", nil, as("ann")); res.StatusCode != http.StatusForbidden {
@@ -210,11 +211,11 @@ func TestInviteRemoveAndFilter(t *testing.T) {
 	if left, _ := e.s.App.Accounts.Store().ListInvites(e.ctx, 5); len(left) != 1 || e.audits("invite.remove") != 1 {
 		t.Errorf("left %d, audited %d", len(left), e.audits("invite.remove"))
 	}
-	// Only finished invites left: the table stays, and the active/all toggle is the way to them.
+	// Only finished invites left: the table stays, and clearing the filter is the way to them.
 	if _, err := e.s.App.DB.W.Exec(`UPDATE invites SET revoked_at = 1`); err != nil {
 		t.Fatal(err)
 	}
-	if _, page := e.get("/admin/invites", as("root")); !strings.Contains(page, "No active invites") || !strings.Contains(page, `name="show" value="all"`) {
+	if _, page := e.get("/admin/invites", as("root")); !strings.Contains(page, "No active invites") || !strings.Contains(page, `href="/admin/invites?q="`) {
 		t.Error("no way to the finished invites")
 	}
 }
@@ -410,8 +411,8 @@ func TestAuditViewer(t *testing.T) {
 		old.Detail["time"] != "2020-01-02 03:04:05 UTC" || old.Detail["via"] != "cli" || old.Detail["json"] != `{"via":"cli"}` {
 		t.Errorf("old.thing row: %+v", old)
 	}
-	if !strings.Contains(body, `<option value="user.status">`) {
-		t.Error("action filter lacks its options")
+	if !strings.Contains(body, `"user.*","user.create","user.status"`) {
+		t.Error("the filter lacks the log's actions")
 	}
 	if strings.Contains(body, evil) || got["evil.thing"].Target != evil {
 		t.Errorf("target escaped badly: %q", got["evil.thing"].Target)
@@ -437,7 +438,7 @@ func TestAuditViewer(t *testing.T) {
 	if _, body = e.get("/admin/audit?from=2020-01-03&to=2020-12-31", as("root")); !strings.Contains(body, "No entries match") || strings.Contains(body, "data-dt") {
 		t.Error("date filter excludes")
 	}
-	if res, body := e.get("/admin/audit?from=yesterday", as("root")); res.StatusCode != http.StatusBadRequest || !strings.Contains(body, "2026-11-22") {
+	if res, body := e.get("/admin/audit?from=yesterday", as("root")); res.StatusCode != http.StatusOK || !strings.Contains(body, "was ignored") || !strings.Contains(body, "2026-11-22") {
 		t.Errorf("bad date: %d", res.StatusCode)
 	}
 
@@ -448,7 +449,7 @@ func TestAuditViewer(t *testing.T) {
 		}
 	}
 	_, body = e.get("/admin/audit?action=bulk.entry", as("root"))
-	if !strings.Contains(body, "1–50 of 60") || !strings.Contains(body, "action=bulk.entry&amp;page=2") || len(auditBlock(t, body).Rows) != 50 {
+	if !strings.Contains(body, "1–50 of 60") || !strings.Contains(body, "q=action%3Abulk.entry&amp;page=2") || len(auditBlock(t, body).Rows) != 50 {
 		t.Error("first page")
 	}
 	if _, body = e.get("/admin/audit?action=bulk.entry&page=2", as("root")); !strings.Contains(body, "51–60 of 60") || len(auditBlock(t, body).Rows) != 10 {
@@ -461,7 +462,7 @@ type auditEntry struct {
 	Detail                                 map[string]string
 }
 
-// auditBlock reads the audit page's TableTools JSON block.
+// auditBlock reads the audit page's TableTools JSON.
 func auditBlock(t *testing.T, body string) (tbl struct {
 	Columns []struct {
 		Key  string
@@ -470,11 +471,11 @@ func auditBlock(t *testing.T, body string) (tbl struct {
 	Rows []auditEntry
 }) {
 	t.Helper()
-	m := regexp.MustCompile(`(?s)data-dt data-name="audit".*?<script type="application/json">(.*?)</script>`).FindStringSubmatch(body)
+	m := regexp.MustCompile(`data-dt data-name="audit"[^>]* data-table="([^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
-		t.Fatal("audit page has no TableTools block")
+		t.Fatal("audit page has no TableTools data")
 	}
-	if err := json.Unmarshal([]byte(m[1]), &tbl); err != nil {
+	if err := json.Unmarshal([]byte(html.UnescapeString(m[1])), &tbl); err != nil {
 		t.Fatalf("audit block: %v", err)
 	}
 	return tbl

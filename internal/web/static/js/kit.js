@@ -5,6 +5,7 @@
 // does nothing.
 
 import pbInit from "../vendor/patchbay/patchbay.mjs";
+import { prepare } from "./listfilter.js";
 
 // Hooks snap does not take from the kit:
 //   table      tables sort and select on the server (dashboard.js, admin)
@@ -24,7 +25,16 @@ export function narrowColumns(columns, rem) {
 function fitTables(root) {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   for (const el of root.querySelectorAll("[data-dt]:not([data-fit])")) {
-    const data = el.querySelector('script[type="application/json"]');
+    let data = el.querySelector('script[type="application/json"]');
+    if (!data && el.dataset.table) {
+      // htmx drops every script from what it swaps in, so a table inside a
+      // swap carries its JSON in an attribute; the kit reads it from a block.
+      data = document.createElement("script");
+      data.type = "application/json";
+      data.textContent = el.dataset.table;
+      el.removeAttribute("data-table");
+      el.append(data);
+    }
     if (!data || !el.clientWidth) continue;
     el.dataset.fit = "";
     const t = JSON.parse(data.textContent);
@@ -35,5 +45,6 @@ function fitTables(root) {
 // init binds the kit hooks under root.
 export function init(root = document) {
   fitTables(root);
+  prepare(root);
   pbInit(root, { skip: SKIP });
 }

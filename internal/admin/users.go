@@ -127,16 +127,16 @@ func (a *Admin) counts(ctx context.Context, ids []int64) (map[int64]int, map[int
 type usersData struct {
 	base
 	Meta  []string // page head: "5 active", "1 disabled"
-	Q     string
+	List  *listView
 	Rows  []userView
 	Pager pager
 }
 
 func (a *Admin) usersPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	q := r.URL.Query()
+	l := newList(r, "/admin/users", accounts.UserList, "", nil, nil)
 	page, offset := pageOf(r)
-	list, total, err := a.d.Accounts.Store().ListUsers(ctx, accounts.UserFilter{Query: q.Get("q"), Limit: perPage, Offset: offset})
+	list, total, err := a.d.Accounts.Store().ListUsers(ctx, accounts.UserFilter{Query: l.query, Order: l.Order, Limit: perPage, Offset: offset})
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -150,7 +150,7 @@ func (a *Admin) usersPage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	d := usersData{base: a.base(r, "/admin/users"), Q: q.Get("q")}
+	d := usersData{base: a.base(r, "/admin/users"), List: l}
 	if active, disabled, err := a.d.Accounts.Store().UserCounts(ctx); err == nil {
 		// The footer counts the rows; the head says how many can sign in.
 		d.Meta = []string{strconv.Itoa(active) + " active"}
@@ -161,7 +161,7 @@ func (a *Admin) usersPage(w http.ResponseWriter, r *http.Request) {
 	for i := range list {
 		d.Rows = append(d.Rows, a.userView(r, &list[i], ic[list[i].ID], sc[list[i].ID]))
 	}
-	d.Pager = newPager("/admin/users", q, page, total, len(list))
+	d.Pager = newPager("/admin/users", l.values(), page, total, len(list))
 	a.page(w, r, http.StatusOK, "admin/users", "Users", d)
 }
 

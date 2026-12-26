@@ -77,6 +77,7 @@ func (a *Admin) Register(r *web.Router) {
 
 	r.HandleFunc("GET /admin/content", a.contentPage, adm)
 	r.HandleFunc("POST /admin/content/{id}/delete", a.deleteItem, adm)
+	r.HandleFunc("POST /admin/content/delete", a.deleteItems, adm)
 
 	r.HandleFunc("GET /admin/secrets", a.secretsPage, adm)
 	r.HandleFunc("POST /admin/secrets/burn", a.burnSecretForm, adm)
@@ -100,19 +101,20 @@ type base struct {
 
 // Messages for ?done=code after a redirect.
 var doneNotices = map[string]string{
-	"settings":     "Settings saved.",
-	"revoked":      "Invite revoked.",
-	"removed":      "Invite removed.",
-	"role":         "Role saved.",
-	"enabled":      "User enabled.",
-	"disabled":     "User disabled. They are signed out everywhere.",
-	"limits":       "Limits saved.",
-	"reset_sent":   "Reset link sent.",
-	"mfa_reset":    "Two-factor authentication reset. The user was signed out everywhere.",
-	"deleted":      "User deleted, with their items and secrets.",
-	"item_deleted": "Item deleted.",
-	"burned":       "Secret burned. Its link no longer works.",
-	"gone":         "That secret was already gone; its files are deleted.",
+	"settings":      "Settings saved.",
+	"revoked":       "Invite revoked.",
+	"removed":       "Invite removed.",
+	"role":          "Role saved.",
+	"enabled":       "User enabled.",
+	"disabled":      "User disabled. They are signed out everywhere.",
+	"limits":        "Limits saved.",
+	"reset_sent":    "Reset link sent.",
+	"mfa_reset":     "Two-factor authentication reset. The user was signed out everywhere.",
+	"deleted":       "User deleted, with their items and secrets.",
+	"item_deleted":  "Item deleted.",
+	"items_deleted": "The selected items are deleted.",
+	"burned":        "Secret burned. Its link no longer works.",
+	"gone":          "That secret was already gone; its files are deleted.",
 }
 
 func (a *Admin) base(r *http.Request, current string) base {
@@ -160,6 +162,15 @@ func back(r *http.Request, fallback, code string) string {
 	}
 	u.RawQuery = q.Encode()
 	return u.RequestURI()
+}
+
+// done carries a ?done=code notice over to another address, as "&done=code".
+func done(r *http.Request) string {
+	code := r.URL.Query().Get("done")
+	if _, ok := doneNotices[code]; !ok {
+		return ""
+	}
+	return "&done=" + code
 }
 
 func redirect(w http.ResponseWriter, r *http.Request, to string) {

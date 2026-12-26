@@ -14,9 +14,37 @@ Make the first admin with the CLI (see [accounts.md](accounts.md#creating-the-fi
 
 Tiles for active accounts (with the disabled count), the number of items, storage used (with the free space on the files disk), active secrets, and uploads over the last 30 days with a per-day line. Uploads are counted from items that still exist. Below them, the latest audit entries.
 
+## Filtering and sorting
+
+Users, Invites, Content, Secrets and Audit share one filter bar. Type a filter and press Enter; each one becomes a chip you can edit or remove, and the list follows. For example, `-owner:ann kind:video size>100mb` finds large videos that aren't ann's.
+
+| Type | To get |
+|---|---|
+| `owner:ann` | rows with that value |
+| `owner:ann owner:bob` | either of them |
+| `-owner:ann` | everything else, including rows with no owner |
+| `action:user.*` | anything that starts with `user.` |
+| `size>100mb`, `views<=3` | a comparison: `>`, `>=`, `<` or `<=` |
+| `created>=2026-12-01` | days are UTC; `created:2026-12-01` is that day |
+| `notes` or `"two words"` | plain text, looked for in names and links |
+
+| List | Keys | Plain text looks in |
+|---|---|---|
+| Users | `role`, `status`, `signin` (a date, or `never`), `storage` | usernames, emails |
+| Invites | `state`, `creator` (or `cli`), `role` | labels, emails |
+| Content | `owner`, `kind`, `visibility`, `size`, `views`, `created` | titles, file names, links, link targets |
+| Secrets | `owner` (or `anonymous`), `state`, `kind`, `created` | ids |
+| Audit | `action`, `actor` (or `cli`, `none`), `ip`, `target`, `date` | actions, targets, details |
+
+Content's kinds are `image`, `video`, `audio`, `text`, `other`, `paste`, `gist`, `link` and `album`; `file` is every uploaded file. Visibility is `unlisted`, `private` or `password`.
+
+A part snap can't use, such as `kind:nope`, filters nothing, and a notice says so.
+
+Click a column header to sort by it, and again to turn the order around. Sorting covers every page, not just the one you see. On phones, and in the audit log, a select above the table sorts instead. The address holds the filter and the order, so you can bookmark a list.
+
 ## Users
 
-A table of accounts, searchable by username or email. The user cell holds the name with badges only for `admin` and `disabled` (a disabled row is muted; your own row says `you`), and the email with a verified or unverified mark. Sign-in shows icons for passkeys (with the count), the authenticator app and a linked SSO account; hover one for details, such as the recovery codes left. Then the item count, storage used (with a meter when the user has a quota), and the last sign-in. On a phone only the user cell and the row menu show; the rest is on the user's page. The row menu has Edit, Reset password, Disable or Enable, and Delete. Reset password and Disable ask first.
+A table of accounts. The user cell holds the name with badges only for `admin` and `disabled` (a disabled row is muted; your own row says `you`), and the email with a verified or unverified mark. Sign-in shows icons for passkeys (with the count), the authenticator app and a linked SSO account; hover one for details, such as the recovery codes left. Then the item count, storage used (with a meter when the user has a quota), and the last sign-in. On a phone each user is a labeled card. The row menu has Edit, Reset password, Disable or Enable, and Delete. Reset password and Disable ask first.
 
 - **New user**: a username, an optional email address and a role. With password sign-in on, snap issues a link to set a password, valid once for 24 hours. With SMTP configured and an address given, the link is emailed; otherwise it is shown once on the page for you to pass on. An address you enter is treated as verified.
 - **Role**: `user` or `admin`.
@@ -32,7 +60,7 @@ The last active admin can't be demoted, disabled or deleted, by themselves or th
 
 Create invite links with an optional label (up to 80 characters, to tell invites apart), an optional email address, a role, a number of uses (1–1000) and an expiry (1, 7 or 30 days). The link is shown after creating; with SMTP configured and an address given, it is also emailed, and the notice says whether the email went out. Invite links don't work while sign-up is closed. The CLI can create invites with other lifetimes (see [accounts.md](accounts.md#invites)).
 
-The table shows active invites; **all** adds the finished ones. Each row has who created it, uses, expiry and a status:
+The table starts with the filter `state:active`; remove it to see finished invites too. Each row has who created it, uses, expiry and a status:
 
 | Status | Means |
 |---|---|
@@ -46,11 +74,11 @@ The row menu of an active invite has **Copy link**, which shows the link again i
 
 ## Content
 
-Every item on the site, newest first, with owner, kind, size, views, creation and expiry. The name is marked `private` or `password` when it is; unlisted, the default, is not marked. Filter by owner username, kind, or text in the name, link or target. Deleting an item here removes it and its files and is audited as `moderation.delete`.
+Every item on the site with owner, kind, size, views, creation and expiry. The name is marked `private` or `password` when it is; unlisted, the default, is not marked. Check rows to delete several at once, up to a page (50) at a time. Deleting an item here removes it and its files and is audited as `moderation.delete`.
 
 ## Secrets
 
-Metadata of every secret: owner (or `anonymous`), id, kind and mode in one cell (`text · e2e`, `file · server-encrypted`, with a lock mark when a passphrase is set), state, views used and left, creation and expiry. Admins never see a secret's content, key or note. The list shows secrets that can still be opened; pick **all** for burned, expired and revoked ones too.
+Metadata of every secret: owner (or `anonymous`), id, kind and mode in one cell (`text · e2e`, `file · server-encrypted`, with a lock mark when a passphrase is set), state, views used and left, creation and expiry. Admins never see a secret's content, key or note. The list starts with the filter `state:active`, the secrets that can still be opened; remove it for burned, expired and revoked ones too.
 
 **Burn a secret** takes a full secret link or a bare 22-character id. The page removes the `#key` part of a pasted link before sending it, and the server drops it too if it arrives; the key is never logged or stored. Nothing burns without the confirmation dialog: Enter in the field opens it, and the server refuses a burn the dialog's button didn't send. Burning revokes the secret at once, stops downloads in progress, deletes its files and is audited as `moderation.burn`. People with the link then see that it was revoked.
 
@@ -68,7 +96,7 @@ Changes made with the CLI reach a running server within a minute.
 
 ## Audit
 
-The audit log, newest first, 50 entries a page, in UTC. Filter by action, actor username and a date range; the filters apply as you change them (the Filter button shows only without script). Each entry has the time, the actor (with the API key id when one was used, `cli` for the admin CLI), the client IP, the action, its target and details. The table never scrolls sideways: IP and target hide while the table is narrower than 80rem, and actor and details hide on a phone, and the details cell is cut to one line (hover it for the full text). An entry's expanded row shows every field, and the details as stored (JSON). To also send entries to a log shipper, set `SNAP_AUDIT_LOG` ([observability.md](observability.md#audit-stream)).
+The audit log, newest first, 50 entries a page, in UTC. Each entry has the time, the actor (with the API key id when one was used, `cli` for the admin CLI), the client IP, the action, its target and details. The table never scrolls sideways: IP and target hide while the table is narrower than 80rem, and actor and details hide on a phone, and the details cell is cut to one line (hover it for the full text). An entry's expanded row shows every field, and the details as stored (JSON). To also send entries to a log shipper, set `SNAP_AUDIT_LOG` ([observability.md](observability.md#audit-stream)).
 
 ## API
 

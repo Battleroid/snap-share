@@ -1,20 +1,20 @@
-{{define "content"}}{{$d := .Data}}
+{{define "content"}}{{$d := .Data}}{{$l := $d.List}}
 <section class="pb-stack">
   {{template "page.head" (dict "title" "Users" "meta" $d.Meta "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Users"))
      "actions" (list (dict "label" "New user" "icon" "plus" "href" "/admin/users/new" "primary" true)))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
 
   {{/* Six columns. User = avatar and name, badges for exceptions only (admin, disabled; "you" is muted text), then the
-       email with its verification mark. Under 40rem only User and the row menu show. */}}
+       email with its verification mark. On phones each row is a labeled card. */}}
+  {{template "list.filter" (dict "list" $l "label" "Filter users" "placeholder" "role:admin -status:disabled storage>1gb")}}
+  <div class="pb-stack pb-stack--sm app-list" id="list-results">
+  {{template "list.problems" $l}}
   <div class="pb-tablewrap">
-    <form class="pb-toolbar" method="get" action="/admin/users" role="search">
-      <span class="pb-input pb-input--sm app-grow">{{template "pb.icon" "search"}}<input type="search" name="q" value="{{$d.Q}}" placeholder="Search by username or email" aria-label="Search users"></span>
-      <button class="pb-sr" type="submit">Search</button>
-    </form>
+    {{template "list.sort" (dict "list" $l)}}
     <div class="pb-tablescroll" data-stack>
       <table class="pb-table">
         {{if $d.Rows}}<thead><tr>
-          <th>User</th><th>Sign-in</th><th class="pb-num">Items</th><th class="pb-num">Storage</th><th>Last sign-in</th>
+          {{template "list.th" ($l.Th "user" "User" false)}}<th>Sign-in</th>{{template "list.th" ($l.Th "items" "Items" true)}}{{template "list.th" ($l.Th "storage" "Storage" true)}}{{template "list.th" ($l.Th "signin" "Last sign-in" false)}}
           <th class="pb-cell-actions"><span class="pb-sr">Actions</span></th>
         </tr></thead>{{end}}
         <tbody>
@@ -42,13 +42,14 @@
               (dict "label" "Delete…" "icon" "trash" "href" (print "/admin/users/" .ID "#delete-user") "danger" true)))}}</td>
           </tr>
         {{else}}
-          {{if $d.Q}}{{template "page.emptyrow" (dict "cols" 6 "icon" "search" "title" (print "No users match “" $d.Q "”") "body" "Search looks at usernames and email addresses." "action" (dict "label" "Clear search" "href" "/admin/users"))}}
+          {{if $l.Q}}{{template "page.emptyrow" (dict "cols" 6 "icon" "search" "title" "No users match" "body" "Plain words look in usernames and email addresses." "action" (dict "label" "Clear filters" "href" "/admin/users"))}}
           {{else}}{{template "page.emptyrow" (dict "cols" 6 "icon" "user" "title" "No users yet" "body" "Create the first account.")}}{{end}}
         {{end}}
         </tbody>
       </table>
     </div>
-    {{template "table.foot" (dict "total" $d.Pager.Total "one" "user" "many" "users" "from" $d.Pager.From "to" $d.Pager.To "page" $d.Pager.Page "pages" $d.Pager.Pages "href" $d.Pager.Href)}}
+    <div hx-boost="true" hx-target="#list-results" hx-select="#list-results" hx-swap="outerHTML" hx-push-url="true">{{template "table.foot" (dict "total" $d.Pager.Total "one" "user" "many" "users" "from" $d.Pager.From "to" $d.Pager.To "page" $d.Pager.Page "pages" $d.Pager.Pages "href" $d.Pager.Href)}}</div>
+  </div>
   </div>
 </section>
 {{end}}

@@ -38,8 +38,9 @@ type invitesData struct {
 	Closed        bool // sign-up is closed: invite links do not work
 	MailEnabled   bool
 	Invites       []inviteRow
-	Show          string // "active" or "all"
-	Any           bool   // some invite exists (an empty active list still shows the table)
+	List          *listView
+	Pager         pager
+	Any           bool // some invite exists (an empty active list still shows the table)
 	ExpiryOptions []map[string]any
 	Errors        map[string]string
 	Form          inviteForm
@@ -61,30 +62,24 @@ var (
 
 func (a *Admin) invitesData(r *http.Request) (*invitesData, error) {
 	ctx := r.Context()
+	l := newList(r, "/admin/invites", accounts.InviteList, activeOnly, nil, map[string][]string{"creator": a.usernames(ctx, "cli")})
 	d := &invitesData{
 		base:        a.base(r, "/admin/invites"),
 		Closed:      a.d.Accounts.EffectiveSignupMode() == accounts.SignupClosed,
 		MailEnabled: a.d.Accounts.MailEnabled(),
-		Show:        "active",
+		List:        l,
 		Errors:      map[string]string{},
 		Form:        inviteForm{Uses: "1", Expires: "7d", Role: string(auth.RoleUser)},
 	}
 	st := a.d.Accounts.Store()
-	var (
-		list []accounts.Invite
-		err  error
-	)
-	if r.URL.Query().Get("show") == "all" {
-		d.Show = "all"
-		list, err = st.ListInvites(ctx, 100)
-	} else {
-		list, err = st.ListActiveInvites(ctx, 100)
-	}
+	page, offset := pageOf(r)
+	list, total, err := st.InvitePage(ctx, accounts.InviteFilter{Query: l.query, Order: l.Order, Limit: perPage, Offset: offset})
 	if err != nil {
 		return nil, err
 	}
-	d.Any = len(list) > 0
-	if !d.Any && d.Show == "active" {
+	d.Pager = newPager("/admin/invites", l.values(), page, total, len(list))
+	d.Any = total > 0
+	if !d.Any {
 		some, err := st.ListInvites(ctx, 1)
 		if err != nil {
 			return nil, err

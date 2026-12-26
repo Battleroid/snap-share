@@ -57,8 +57,7 @@ type secretRow struct {
 
 type secretsData struct {
 	base
-	Owner  string
-	Show   string // active or all
+	List   *listView
 	Rows   []secretRow
 	Pager  pager
 	RefErr string
@@ -66,21 +65,17 @@ type secretsData struct {
 
 var stateBadges = map[string]string{"ready": "ok", "uploading": "info", "burned": "unknown", "expired": "unknown", "revoked": "down"}
 
+// activeOnly is what the secrets and invites lists show until told
+// otherwise. It is an ordinary filter: removing it shows everything.
+const activeOnly = "state:active"
+
+var oldSecretParams = []oldParam{{"owner", oldKey("owner", ":")}}
+
 func (a *Admin) secretsData(r *http.Request) (*secretsData, error) {
-	q := r.URL.Query()
-	d := &secretsData{base: a.base(r, "/admin/secrets"), Owner: strings.TrimSpace(q.Get("owner")), Show: q.Get("show")}
-	f := secrets.MetaFilter{Limit: perPage}
-	if d.Show != "all" {
-		d.Show, f.Active = "active", true
-	}
-	if d.Owner == "anonymous" {
-		f.Anonymous = true
-	} else {
-		f.Owner = d.Owner
-	}
+	l := newList(r, "/admin/secrets", secrets.AdminList, activeOnly, oldSecretParams, map[string][]string{"owner": a.usernames(r.Context(), "anonymous")})
+	d := &secretsData{base: a.base(r, "/admin/secrets"), List: l}
 	page, offset := pageOf(r)
-	f.Offset = offset
-	list, total, err := a.d.Secrets.ListMeta(r.Context(), f)
+	list, total, err := a.d.Secrets.ListMeta(r.Context(), secrets.MetaFilter{Query: l.query, Order: l.Order, Limit: perPage, Offset: offset})
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +91,7 @@ func (a *Admin) secretsData(r *http.Request) (*secretsData, error) {
 		}
 		d.Rows = append(d.Rows, row)
 	}
-	d.Pager = newPager("/admin/secrets", q, page, total, len(list))
+	d.Pager = newPager("/admin/secrets", l.values(), page, total, len(list))
 	return d, nil
 }
 

@@ -1,0 +1,36 @@
+{{/*
+Filter and sort for the admin lists (internal/admin listView). A page puts
+list.filter above its table and everything the filter changes in
+div#list-results, which htmx swaps. Without script the bar is a plain text
+field, and the headers and the select submit the same form.
+
+list.filter: the kit QueryFilter in a GET form (js/listfilter.js applies it
+as the filters change).
+  list         the *listView
+  label        what is filtered, for the field's name ("Filter users")
+  placeholder  an example in the list's own keys
+*/}}
+{{define "list.filter"}}<form class="pb-toolbar" id="list-form" method="get" action="{{.list.Path}}" role="search" hx-get="{{.list.Path}}" hx-target="#list-results" hx-select="#list-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
+  <div class="pb-qf app-grow" data-qf data-listfilter>
+    <div class="pb-qf__box"><span class="pb-icon pb-icon--filter" aria-hidden="true"></span><input name="q" value="{{.list.Q}}" placeholder="{{.placeholder}}" aria-label="{{.label}}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <ul class="pb-qf__menu" hidden></ul>
+    <script type="application/json">{{.list.Filter}}</script>
+  </div>
+  <button class="pb-btn pb-btn--ghost" type="button" data-listfilter-clear hidden>Clear filters</button>
+  <button class="pb-btn" type="submit" data-listfilter-button>{{template "pb.icon" "filter"}}Filter</button>
+</form>{{end}}
+
+{{/* list.problems: what the filter left out, first in div#list-results. Call with the *listView. */}}
+{{define "list.problems"}}{{if .Problems}}{{template "pb.notice" (dict "status" "warn" "title" "Part of the filter was ignored" "body" (join .Problems " "))}}{{end}}{{end}}
+
+{{/*
+list.sort: the order as a select for phones, where the kit's stacked layout
+hides the headers. It is in the page at every width, because its value is
+also what keeps the order while filtering. Put it in the table's wrap, before
+the table. The audit log has its own, always shown.
+  list    the *listView
+*/}}
+{{define "list.sort"}}<div class="pb-toolbar app-list-sort"><span class="pb-select pb-select--sm"><select name="sort" form="list-form" aria-label="Sort" data-listfilter-sort>{{range .list.Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></span></div>{{end}}
+
+{{/* list.th: a sortable header (kit DataTable, sorted on the server across all pages). Call with $d.List.Th "size" "Size" true (key, label, right-aligned). */}}
+{{define "list.th"}}<th{{with .Class}} class="{{.}}"{{end}} aria-sort="{{.Aria}}"><button class="pb-th-sort" type="submit" form="list-form" name="sort" value="{{.Next}}">{{.Label}}</button></th>{{end}}

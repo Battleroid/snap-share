@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Battleroid/snap-share/internal/db"
+	"github.com/Battleroid/snap-share/internal/listquery"
 )
 
 // Meta is what admins see of a secret. It leaves out the owner's note and
@@ -37,37 +38,50 @@ func (m Meta) Burnable() bool { return m.State == stateReady || m.State == state
 
 // MetaFilter selects secrets for ListMeta. Zero fields match everything.
 type MetaFilter struct {
-	Owner     string // owner username
-	Anonymous bool   // only secrets without an owner
-	Active    bool   // only secrets that can still be opened (or are uploading)
-	Limit     int
-	Offset    int
+	Query  listquery.Query // parsed by AdminList
+	Order  listquery.Order
+	Limit  int
+	Offset int
 }
 
-// ListMeta returns secret metadata across owners, newest first, and the number matching.
+const ownerSQL = `(SELECT username FROM users WHERE users.id = secrets.owner_id)`
+
+// AdminList is what the admin secrets list filters and sorts by. Notes are
+// the owner's own and can't be searched. "active" is a secret that can still
+// be opened, or is uploading; the other states are Meta.State.
+var AdminList = &listquery.Schema{
+	Keys: []listquery.Key{
+		{Name: "owner", Desc: "username, or anonymous", Expr: ownerSQL, Cond: map[string]string{"anonymous": "owner_id IS NULL"}},
+		{Name: "state", Desc: "active, burned, expired…", Type: listquery.Enum, Expr: "state",
+			Values: []string{"active", stateReady, stateUploading, "burned", stateExpired, "revoked"}, Cond: map[string]string{
+				"active":     "state = 'uploading' OR (state = 'ready' AND expires_at > ?)",
+				stateReady:   "state = 'ready' AND expires_at > ?",
+				stateExpired: "state = 'expired' OR (state = 'ready' AND expires_at <= ?)",
+			}},
+		{Name: "kind", Desc: "text, file", Type: listquery.Enum, Values: []string{"text", "file"}, Expr: "kind"},
+		{Name: "created", Desc: "a UTC day, 2026-11-22", Type: listquery.Date, Expr: "created_at"},
+	},
+	Text: []string{"id"},
+	Sorts: []listquery.Sort{
+		{Key: "created", Expr: "created_at", DescFirst: true, Asc: "oldest first", Desc: "newest first"},
+		{Key: "owner", Expr: ownerSQL + " COLLATE NOCASE", Nullable: true, Asc: "owner A–Z", Desc: "owner Z–A"},
+		{Key: "views", Expr: "max_views - views_left", DescFirst: true, Asc: "fewest views", Desc: "most views"},
+		{Key: "expires", Expr: "expires_at", Asc: "expires first", Desc: "expires last"},
+	},
+	Default: "-created",
+	Tie:     "id",
+}
+
+// ListMeta returns secret metadata across owners, newest first unless f
+// orders it, and the number matching.
 func (s *Service) ListMeta(ctx context.Context, f MetaFilter) ([]Meta, int, error) {
-	now := s.now()
-	var conds []string
-	var args []any
-	switch {
-	case f.Anonymous:
-		conds = append(conds, `owner_id IS NULL`)
-	case f.Owner != "":
-		conds, args = append(conds, `owner_id = (SELECT id FROM users WHERE username = ?)`), append(args, f.Owner)
-	}
-	if f.Active {
-		conds, args = append(conds, `(state = 'uploading' OR (state = 'ready' AND expires_at > ?))`), append(args, db.Millis(now))
-	}
-	where := "1"
-	if len(conds) > 0 {
-		where = strings.Join(conds, " AND ")
-	}
+	where, args := f.Query.Where(s.now())
 	var total int
-	if err := s.d.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM secrets WHERE `+where, args...).Scan(&total); err != nil { // #nosec G202 -- conditions are constants from this function
+	if err := s.d.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM secrets WHERE `+where, args...).Scan(&total); err != nil { // #nosec G202 -- where is built from AdminList's constants
 		return nil, 0, fmt.Errorf("secrets: admin count: %w", err)
 	}
-	rows, err := s.d.DB.R.QueryContext(ctx, `SELECT `+rowCols+`, coalesce((SELECT username FROM users WHERE users.id = secrets.owner_id), '')
-FROM secrets WHERE `+where+` ORDER BY created_at DESC, id LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...) // #nosec G202 -- conditions are constants from this function
+	rows, err := s.d.DB.R.QueryContext(ctx, `SELECT `+rowCols+`, coalesce(`+ownerSQL+`, '')
+FROM secrets WHERE `+where+f.Order.OrderBy(AdminList)+` LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...) // #nosec G202 -- where and the order are built from AdminList's constants
 	if err != nil {
 		return nil, 0, fmt.Errorf("secrets: admin list: %w", err)
 	}
