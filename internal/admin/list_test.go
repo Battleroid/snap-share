@@ -86,7 +86,7 @@ func TestListSortsAcrossPages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const row = `<td class="pb-num app-nowrap">(\d+) B</td>`
+	const row = `<td class="pb-num app-nowrap app-list-wide">(\d+) B</td>`
 	first := e.find("/admin/content?q=bulk&sort=-size", row)
 	next := e.find("/admin/content?q=bulk&sort=-size", `href="(/admin/content\?[^"]*page=2)"`)
 	if len(first) != 50 || first[0] != "59" || first[49] != "10" || len(next) == 0 {

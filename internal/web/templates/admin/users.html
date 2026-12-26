@@ -5,33 +5,35 @@
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
 
   {{/* Six columns. User = avatar and name, badges for exceptions only (admin, disabled; "you" is muted text), then the
-       email with its verification mark. On phones each row is a labeled card. */}}
+       email with its verification mark. On a narrow list the other columns are small
+       text under the email. */}}
   {{template "list.filter" (dict "list" $l "label" "Filter users" "placeholder" "role:admin -status:disabled storage>1gb")}}
   <div class="pb-stack pb-stack--sm app-list" id="list-results">
   {{template "list.problems" $l}}
   <div class="pb-tablewrap">
     {{template "list.sort" (dict "list" $l)}}
-    <div class="pb-tablescroll" data-stack>
+    <div class="pb-tablescroll">
       <table class="pb-table">
         {{if $d.Rows}}<thead><tr>
-          {{template "list.th" ($l.Th "user" "User" false)}}<th>Sign-in</th>{{template "list.th" ($l.Th "items" "Items" true)}}{{template "list.th" ($l.Th "storage" "Storage" true)}}{{template "list.th" ($l.Th "signin" "Last sign-in" false)}}
+          {{template "list.th" ($l.Th "user" "User" false)}}<th class="app-list-wide">Sign-in</th>{{template "list.thw" ($l.Th "items" "Items" true)}}{{template "list.thw" ($l.Th "storage" "Storage" true)}}{{template "list.thw" ($l.Th "signin" "Last sign-in" false)}}
           <th class="pb-cell-actions"><span class="pb-sr">Actions</span></th>
         </tr></thead>{{end}}
         <tbody>
         {{range $d.Rows}}{{$a := avatar .Username}}
           <tr data-user="{{.Username}}"{{if not .Active}} class="app-row-muted"{{end}}>
-            <td class="app-nowrap"><span class="pb-person"><span class="pb-avatar pb-avatar--sm" data-c="{{$a.Color}}" aria-hidden="true">{{$a.Initials}}</span><span>
+            <td class="app-nowrap app-list-fill"><span class="pb-person app-list-person"><span class="pb-avatar pb-avatar--sm" data-c="{{$a.Color}}" aria-hidden="true">{{$a.Initials}}</span><span>
               <span class="pb-person__name app-pname"><a class="pb-link pb-link--quiet" href="/admin/users/{{.ID}}">{{.Username}}</a>{{if .Self}}<span class="pb-person__meta">you</span>{{end}}{{if .Admin}}{{template "pb.badge" (dict "status" "info" "text" "admin")}}{{end}}{{if not .Active}}{{template "pb.badge" (dict "status" "paused" "text" "disabled")}}{{end}}</span>
               <span class="pb-person__meta">{{if .Email}}{{.Email}} {{if .Verified}}<span class="pb-status app-vmark" data-status="ok" title="verified"><span class="pb-icon" aria-hidden="true"></span><span class="pb-sr">verified</span></span>{{else}}<span class="pb-status app-vmark" data-status="warn" title="unverified"><span class="pb-icon" aria-hidden="true"></span><span class="pb-sr">unverified</span></span>{{end}}{{else}}no email{{end}}</span>
+              <span class="app-list-sub pb-mono">{{.Items}} {{plural .Items "item" "items"}} · {{.Used}} · {{if .LastLoginAt}}signed in {{template "pb.time" .LastLoginAt}}{{else}}never signed in{{end}}</span>
             </span></span></td>
-            <td>{{if or .Passkeys .TOTP .SSO}}<span class="app-marks">
+            <td class="app-list-wide">{{if or .Passkeys .TOTP .SSO}}<span class="app-marks">
               {{if .Passkeys}}<span class="app-mark" title="{{.Passkeys}} {{plural .Passkeys "passkey" "passkeys"}}">{{template "pb.icon" "key"}}<small aria-hidden="true">{{.Passkeys}}</small><span class="pb-sr">{{.Passkeys}} {{plural .Passkeys "passkey" "passkeys"}}</span></span>{{end}}
               {{if .TOTP}}<span class="app-mark" title="authenticator app on · {{.RecoveryLeft}} recovery {{plural .RecoveryLeft "code" "codes"}} left">{{template "pb.icon" "shield"}}<span class="pb-sr">authenticator app on, {{.RecoveryLeft}} recovery {{plural .RecoveryLeft "code" "codes"}} left</span></span>{{end}}
               {{if .SSO}}<span class="app-mark" title="SSO linked">{{template "pb.icon" "link"}}<span class="pb-sr">SSO linked</span></span>{{end}}
             </span>{{else}}—{{end}}</td>
-            <td class="pb-num">{{.Items}}</td>
-            <td class="pb-num pb-mono app-nowrap">{{if .QuotaSet}}<span class="app-stor" title="{{.UsedHint}}">{{.Used}}<meter class="pb-meterbar app-cell-meter" min="0" max="100" low="70" high="90" optimum="0" value="{{.UsedPct}}" aria-label="{{.UsedHint}}"></meter></span>{{else}}<span title="{{.UsedHint}}">{{.Used}}</span>{{end}}</td>
-            <td class="pb-mono app-nowrap">{{template "pb.time" .LastLoginAt}}</td>
+            <td class="pb-num app-list-wide">{{.Items}}</td>
+            <td class="pb-num pb-mono app-nowrap app-list-wide">{{if .QuotaSet}}<span class="app-stor" title="{{.UsedHint}}">{{.Used}}<meter class="pb-meterbar app-cell-meter" min="0" max="100" low="70" high="90" optimum="0" value="{{.UsedPct}}" aria-label="{{.UsedHint}}"></meter></span>{{else}}<span title="{{.UsedHint}}">{{.Used}}</span>{{end}}</td>
+            <td class="pb-mono app-nowrap app-list-wide">{{template "pb.time" .LastLoginAt}}</td>
             <td class="pb-cell-actions">{{$back := dict "name" "back" "value" $d.Back}}{{template "row.actions" (dict "id" (print "user-" .ID) "name" .Username "items" (list
               (dict "label" "Edit" "icon" "settings" "href" (print "/admin/users/" .ID))
               (dict "label" "Reset password…" "icon" "key" "post" (print "/admin/users/" .ID "/reset") "fields" (list $back)

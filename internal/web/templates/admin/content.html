@@ -10,25 +10,25 @@
   {{/* The checkboxes belong to the bulk form in the bar; js/admin.js puts the count in its question. */}}
   <div class="pb-tablewrap" data-bulk>
     {{template "list.sort" (dict "list" $l)}}
-    <div class="pb-tablescroll" data-stack>
+    <div class="pb-tablescroll">
       <table class="pb-table">
         {{if $d.Rows}}<thead><tr>
           <th class="pb-cell-check"><input type="checkbox" class="pb-check" data-all aria-label="Select all on this page"></th>
-          {{template "list.th" ($l.Th "name" "Name" false)}}{{template "list.th" ($l.Th "owner" "Owner" false)}}{{template "list.th" ($l.Th "kind" "Kind" false)}}{{template "list.th" ($l.Th "size" "Size" true)}}
-          {{template "list.th" ($l.Th "views" "Views" true)}}{{template "list.th" ($l.Th "created" "Created" false)}}{{template "list.th" ($l.Th "expires" "Expires" false)}}
+          {{template "list.th" ($l.Th "name" "Name" false)}}{{template "list.thw" ($l.Th "owner" "Owner" false)}}{{template "list.thw" ($l.Th "kind" "Kind" false)}}{{template "list.thw" ($l.Th "size" "Size" true)}}
+          {{template "list.thw" ($l.Th "views" "Views" true)}}{{template "list.thw" ($l.Th "created" "Created" false)}}{{template "list.thw" ($l.Th "expires" "Expires" false)}}
           <th class="pb-cell-actions"><span class="pb-sr">Actions</span></th>
         </tr></thead>{{end}}
         <tbody>
         {{range $d.Rows}}
           <tr>
             <td class="pb-cell-check"><input type="checkbox" class="pb-check" data-row name="id" value="{{.ID}}" form="bulk-form" aria-label="Select {{.Name}}"></td>
-            <td class="app-cell-fill"><span class="pb-person__name app-pname"><span class="pb-item__lead{{if .Picture}} pb-item__lead--thumb{{end}}">{{if .Picture}}<img src="{{.Picture}}" alt="" loading="lazy">{{else}}{{template "pb.icon" .Icon}}{{end}}</span><a class="pb-link pb-link--quiet pb-table__name pb-truncate app-shrink" href="{{.URL}}" title="{{.Name}}">{{.Name}}</a><span class="app-fixed">{{template "item.visibility" (dict "visibility" .Visibility "password" .Password "exceptions" true)}}</span></span></td>
-            <td class="pb-mono app-nowrap">{{$a := avatar .Owner}}<a class="pb-person pb-link pb-link--quiet" href="/admin/content?owner={{.Owner}}"><span class="pb-avatar pb-avatar--sm" data-c="{{$a.Color}}" aria-hidden="true">{{$a.Initials}}</span><span class="pb-mono">{{.Owner}}</span></a></td>
-            <td class="pb-mono app-nowrap">{{.Kind}}</td>
-            <td class="pb-num app-nowrap">{{.Size}}</td>
-            <td class="pb-num">{{.Views}}</td>
-            <td class="pb-mono app-nowrap">{{template "pb.time" .CreatedAt}}</td>
-            <td class="pb-mono app-nowrap">{{if .ExpiresAt}}{{template "pb.time" .ExpiresAt}}{{else}}never{{end}}</td>
+            <td class="app-cell-fill"><span class="pb-person__name app-pname"><span class="pb-item__lead{{if .Picture}} pb-item__lead--thumb{{end}}">{{if .Picture}}<img src="{{.Picture}}" alt="" loading="lazy">{{else}}{{template "pb.icon" .Icon}}{{end}}</span><a class="pb-link pb-link--quiet pb-table__name pb-truncate app-shrink" href="{{.URL}}" title="{{.Name}}">{{.Name}}</a><span class="app-fixed">{{template "item.visibility" (dict "visibility" .Visibility "password" .Password "exceptions" true)}}</span></span><span class="app-list-sub pb-mono">{{.Owner}} · {{.Kind}} · {{.Size}} · {{template "pb.time" .CreatedAt}}{{if .Views}} · {{.Views}} {{plural .Views "view" "views"}}{{end}}{{if .ExpiresAt}} · expires {{template "pb.time" .ExpiresAt}}{{end}}</span></td>
+            <td class="pb-mono app-nowrap app-list-wide">{{$a := avatar .Owner}}<a class="pb-person pb-link pb-link--quiet" href="/admin/content?owner={{.Owner}}"><span class="pb-avatar pb-avatar--sm" data-c="{{$a.Color}}" aria-hidden="true">{{$a.Initials}}</span><span class="pb-mono">{{.Owner}}</span></a></td>
+            <td class="pb-mono app-nowrap app-list-wide">{{.Kind}}</td>
+            <td class="pb-num app-nowrap app-list-wide">{{.Size}}</td>
+            <td class="pb-num app-list-wide">{{.Views}}</td>
+            <td class="pb-mono app-nowrap app-list-wide">{{template "pb.time" .CreatedAt}}</td>
+            <td class="pb-mono app-nowrap app-list-wide">{{if .ExpiresAt}}{{template "pb.time" .ExpiresAt}}{{else}}never{{end}}</td>
             <td class="pb-cell-actions">
               {{template "row.actions" (dict "id" (print "item-" .ID) "name" .Name "items" (list
                 (dict "label" "Open" "icon" "link-external" "href" .URL)

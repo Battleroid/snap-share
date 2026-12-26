@@ -20,17 +20,17 @@
   {{template "list.problems" $l}}
   <div class="pb-tablewrap">
     {{template "list.sort" (dict "list" $l)}}
-    <div class="pb-tablescroll" data-stack>
+    <div class="pb-tablescroll">
       <table class="pb-table">
-        {{if $d.Invites}}<thead><tr>{{template "list.th" ($l.Th "invite" "Invite" false)}}<th>Status</th>{{template "list.th" ($l.Th "uses" "Uses" true)}}{{template "list.th" ($l.Th "expires" "Expires" false)}}{{template "list.th" ($l.Th "creator" "Created by" false)}}<th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>{{end}}
+        {{if $d.Invites}}<thead><tr>{{template "list.th" ($l.Th "invite" "Invite" false)}}<th class="app-list-wide">Status</th>{{template "list.thw" ($l.Th "uses" "Uses" true)}}{{template "list.thw" ($l.Th "expires" "Expires" false)}}{{template "list.thw" ($l.Th "creator" "Created by" false)}}<th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>{{end}}
         <tbody>
         {{range $d.Invites}}
           <tr{{if not .Active}} class="app-row-muted"{{end}}>
-            <td class="app-nowrap app-cell-fill"><span class="app-pname">{{if .Label}}<span class="pb-truncate" title="{{.Label}}">{{.Label}}</span>{{with .Email}}<span class="pb-mono app-quiet">{{.}}</span>{{end}}{{else if .Email}}<span class="pb-mono pb-truncate" title="{{.Email}}">{{.Email}}</span>{{else}}<span class="app-quiet">anyone with the link</span>{{end}}{{if eq (print .Role) "admin"}}{{template "pb.badge" (dict "status" "info" "text" "admin")}}{{end}}</span></td>
-            <td class="app-nowrap">{{if .Done}}{{template "pb.status" (dict "status" .Done "text" .Status)}}{{else if .Badge}}<span{{with .MailError}} title="{{.}}"{{end}}>{{template "pb.badge" (dict "status" .Badge "text" .Status)}}</span>{{else}}{{.Status}}{{end}}{{if .NoLink}} <span class="app-quiet">· link not stored</span>{{end}}</td>
-            <td class="pb-num pb-mono app-nowrap">{{.Uses}} / {{.MaxUses}}</td>
-            <td class="pb-mono app-nowrap">{{template "pb.time" .ExpiresAt}}</td>
-            <td class="pb-mono app-nowrap">{{or .CreatedByName "cli"}}</td>
+            <td class="app-nowrap app-cell-fill"><span class="app-pname">{{if .Label}}<span class="pb-truncate" title="{{.Label}}">{{.Label}}</span>{{with .Email}}<span class="pb-mono app-quiet">{{.}}</span>{{end}}{{else if .Email}}<span class="pb-mono pb-truncate" title="{{.Email}}">{{.Email}}</span>{{else}}<span class="app-quiet">anyone with the link</span>{{end}}{{if eq (print .Role) "admin"}}{{template "pb.badge" (dict "status" "info" "text" "admin")}}{{end}}</span><span class="app-list-sub pb-mono">{{.Status}} · {{.Uses}} / {{.MaxUses}} used · expires {{template "pb.time" .ExpiresAt}} · by {{or .CreatedByName "cli"}}</span></td>
+            <td class="app-nowrap app-list-wide">{{if .Done}}{{template "pb.status" (dict "status" .Done "text" .Status)}}{{else if .Badge}}<span{{with .MailError}} title="{{.}}"{{end}}>{{template "pb.badge" (dict "status" .Badge "text" .Status)}}</span>{{else}}{{.Status}}{{end}}{{if .NoLink}} <span class="app-quiet">· link not stored</span>{{end}}</td>
+            <td class="pb-num pb-mono app-nowrap app-list-wide">{{.Uses}} / {{.MaxUses}}</td>
+            <td class="pb-mono app-nowrap app-list-wide">{{template "pb.time" .ExpiresAt}}</td>
+            <td class="pb-mono app-nowrap app-list-wide">{{or .CreatedByName "cli"}}</td>
             <td class="pb-cell-actions">{{$back := list (dict "name" "back" "value" $d.Back)}}{{if .Active}}{{template "row.actions" (dict "id" (print "invite-" .ID) "name" .Name "items" (list
               (and .CopyLink (dict "label" "Copy link" "icon" "copy" "post" (print "/admin/invites/" .ID "/link") "attrs" (dict "data-invite-link" .Name)))
               (dict "label" "Revoke…" "icon" "trash" "post" (print "/admin/invites/" .ID "/revoke") "fields" $back
