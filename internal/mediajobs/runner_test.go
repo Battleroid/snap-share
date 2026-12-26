@@ -30,8 +30,11 @@ func withMedia(f func(*mediajobs.Deps)) testutil.Option {
 // writes fixed outputs, as a remote media worker would.
 type fakeRunner struct {
 	t        *testing.T
-	thumb    []byte // what Thumbnail writes
-	thumbErr error  // returned by Thumbnail instead
+	thumb    []byte      // what Thumbnail writes
+	thumbErr error       // returned by Thumbnail instead
+	remuxErr error       // returned by EmbedCopy for a remux
+	embedErr error       // returned by EmbedCopy
+	info     *media.Info // returned by Probe for a video instead of the default
 	mu       sync.Mutex
 	calls    []string
 }
@@ -53,6 +56,9 @@ func (f *fakeRunner) Calls() []string {
 
 func (f *fakeRunner) Probe(_ context.Context, path string, t media.Type) (media.Info, error) {
 	f.record("probe", path, t)
+	if t.Kind == media.KindVideo && f.info != nil {
+		return *f.info, nil
+	}
 	if t.Kind == media.KindVideo {
 		return media.Info{Width: 320, Height: 240, Duration: 3 * time.Second, HasVideo: true}, nil
 	}
@@ -82,6 +88,21 @@ func (f *fakeRunner) Teaser(_ context.Context, src string, t media.Type, info me
 		f.t.Errorf("teaser got info %+v, want the probe's", info)
 	}
 	return os.WriteFile(dst, []byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), 0o600)
+}
+
+func (f *fakeRunner) EmbedCopy(_ context.Context, src string, t media.Type, _ media.Info, remux bool, _ int64, dst string) (string, error) {
+	op := "embed"
+	if remux {
+		op = "embed-remux"
+	}
+	f.record(op, src, t)
+	if remux && f.remuxErr != nil {
+		return "", f.remuxErr
+	}
+	if f.embedErr != nil {
+		return "", f.embedErr
+	}
+	return "video/mp4", os.WriteFile(dst, []byte("embed copy"), 0o600)
 }
 
 func (f *fakeRunner) HasFFmpeg() bool { return true }

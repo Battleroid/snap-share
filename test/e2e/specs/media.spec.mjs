@@ -1,4 +1,5 @@
 import { test, expect, request } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Needs a verified account: E2E_USER and E2E_PASSWORD sign in through /login,
@@ -135,3 +136,55 @@ test("a new video says processing until its poster is made", async ({ page }) =>
   }
   expect(errors).toEqual([]);
 });
+
+// tailIndex is the clip as a screen recorder writes it: the index (moov) at
+// the end of the file, with pad bytes of free space before it.
+function tailIndex(pad) {
+  const b = readFileSync(CLIP);
+  const boxes = {};
+  for (let p = 0; p < b.length; p += b.readUInt32BE(p)) boxes[b.toString("latin1", p + 4, p + 8)] = b.subarray(p, p + b.readUInt32BE(p));
+  const moov = Buffer.from(boxes.moov);
+  const at = moov.indexOf("stco") + 8; // past the name, version and flags: the chunk count, then the offsets
+  const moved = boxes.moov.length + boxes.free.length;
+  for (let i = 0; i < moov.readUInt32BE(at); i++) moov.writeUInt32BE(moov.readUInt32BE(at + 4 + 4 * i) - moved, at + 4 + 4 * i);
+  const free = Buffer.alloc(8 + pad);
+  free.writeUInt32BE(free.length);
+  free.write("free", 4);
+  return Buffer.concat([boxes.ftyp, boxes.mdat, free, moov]);
+}
+
+for (const { name, pad } of [{ name: "tail-index.mp4", pad: 0 }, { name: "large.mp4", pad: 46_000_000 }]) {
+  test(`chat apps get a copy of ${name} that starts at once`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await signIn(page);
+    const file = tailIndex(pad);
+    // setInputFiles takes at most 50 MB from memory.
+    await page.locator("[data-file-input]").setInputFiles({ name, mimeType: "video/mp4", buffer: file });
+    const row = page.locator("[data-filelist] .app-result").first();
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    const slug = new URL(await row.getByRole("link", { name: "Open" }).getAttribute("href")).pathname.slice(1);
+    // The row says so until the copy is there.
+    await expect(row.getByText("Preparing link preview")).toHaveCount(0, { timeout: 90_000 });
+
+    const res = await page.request.get(`/${slug}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)" } });
+    const html = await res.text();
+    const url = new URL(`/${slug}/embed`, page.url());
+    expect(html).toContain(`<meta property="og:video" content="${url}">`);
+    expect(html).toContain('<meta property="og:video:width" content="320">');
+    expect(html).toContain(`<meta property="og:image" content="${new URL(`/${slug}/thumb`, page.url())}">`);
+    const copy = await page.request.get(url.pathname);
+    expect(copy.headers()["content-type"]).toBe("video/mp4");
+    const body = await copy.body();
+    expect(body.length).toBeLessThan(5_000_000);
+    expect(body.indexOf("moov")).toBeLessThan(body.indexOf("mdat"));
+
+    // It plays, in the page that other sites frame; the download is the original.
+    await page.goto(`/${slug}/player`);
+    const video = page.locator("video");
+    await expect(video).toHaveAttribute("src", url.href);
+    await expect.poll(() => video.evaluate((v) => v.readyState)).toBeGreaterThan(0);
+    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual([320, 240, 4]);
+    const head = await page.request.head(`/${slug}/download`);
+    expect(Number(head.headers()["content-length"])).toBe(file.length);
+  });
+}

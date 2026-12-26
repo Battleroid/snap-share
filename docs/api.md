@@ -123,6 +123,7 @@ Created items come back with `201 Created`:
 - `list_type` is the type word lists and the `type` filter use: `image`, `video`, `audio`, `text`, `paste`, `gist`, `link`, `album` or `other`.
 - `thumbnail_url` is the raw URL for images until a thumbnail exists.
 - `media_state` is `"pending"` on the creation response while the item's thumbnail or poster is still being made (a queued `media.process` job), and absent otherwise.
+- `link_preview` is `"pending"` while the copy that chat apps show for the link is still being made, and absent otherwise. A link posted before then can show without its video.
 - `deletion_url` deletes the item without signing in (see [Deletion by token](#deletion-by-token)). It is returned only when the item is created.
 - `expires_at` is `null` for items that never expire.
 
@@ -572,5 +573,6 @@ Audit filters: `action` is an exact action (`user.delete`) or a prefix ending in
 | `/{slug}/raw?f=N`, `/{slug}/download?f=N` | a gist's file N (from 0), inline or as an attachment |
 | `/{slug}/thumb` | thumbnail, once one exists |
 | `/{slug}/preview` | video hover teaser, once one exists |
+| `/{slug}/embed` | the copy chat apps show in a link preview, if the item needs one ([media.md](media.md#link-preview-copies)) |
 
 Private items open only for their owner (a browser session, or a key with `items:read`); everyone else gets `404`, as for expired and deleted items. Password-protected content answers `403` until the visitor unlocks it on the share page. Misses (`404`) spend a budget of 30 a minute per address, then `429`. With `SNAP_RAW_URL` the raw origin serves only these content URLs and redirects everything else to the app. Content supports `Range` and `If-None-Match`. See [uploads.md](uploads.md) for how content is served safely.

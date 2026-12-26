@@ -20,7 +20,7 @@ import (
 const itemCols = `id, owner_id, kind, slug, title, filename, mime, size, sha256, width, height, duration_ms,
 	blob_key, thumb_key, preview_key, render_key, target_url, visibility, password_hash, expires_at, expiry_action,
 	views, downloads, first_opened_at, last_opened_at, opened_count, meta, created_at, updated_at, previewed_at,
-	nonce, created_by_key, render_size`
+	nonce, created_by_key, render_size, embed_state, embed_key, embed_mime, embed_size, embed_width, embed_height`
 
 type scanner interface{ Scan(...any) error }
 
@@ -35,13 +35,15 @@ func scanItem(sc scanner) (*Item, error) {
 		sha, bk, tk, pk, rk, target, pw sql.NullString
 		w, h, dur, exp, first, last     sql.NullInt64
 		previewed, byKey                sql.NullInt64
+		ek, em                          sql.NullString
+		es, ew, eh                      sql.NullInt64
 		meta                            string
 		created, updated                int64
 	)
 	err := sc.Scan(&it.ID, &it.OwnerID, &it.Kind, &it.Slug, &it.Title, &it.Filename, &it.MIME, &it.Size, &sha, &w, &h, &dur,
 		&bk, &tk, &pk, &rk, &target, &it.Visibility, &pw, &exp, &it.ExpiryAction,
 		&it.Views, &it.Downloads, &first, &last, &it.OpenedCount, &meta, &created, &updated, &previewed,
-		&it.Nonce, &byKey, &it.RenderSize)
+		&it.Nonce, &byKey, &it.RenderSize, &it.EmbedState, &ek, &em, &es, &ew, &eh)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -54,6 +56,8 @@ func scanItem(sc scanner) (*Item, error) {
 	it.ExpiresAt, it.FirstOpened, it.LastOpened = db.NullTime(exp), db.NullTime(first), db.NullTime(last)
 	it.PreviewedAt = db.NullTime(previewed)
 	it.CreatedByKey = byKey.Int64
+	it.EmbedKey, it.EmbedMIME = ek.String, em.String
+	it.EmbedSize, it.EmbedWidth, it.EmbedHeight = es.Int64, ew.Int64, eh.Int64
 	it.CreatedAt, it.UpdatedAt = db.Time(created), db.Time(updated)
 	if meta != "" && meta != "{}" {
 		_ = json.Unmarshal([]byte(meta), &it.Meta)
@@ -373,7 +377,7 @@ func (s *Service) deleteTx(ctx context.Context, tx *sql.Tx, it *Item) error {
 // deleteTx loaded them).
 func (s *Service) deleteBlobs(ctx context.Context, it *Item) {
 	ctx = context.WithoutCancel(ctx)
-	keys := []string{it.BlobKey, it.ThumbKey, it.PreviewKey, it.RenderKey}
+	keys := []string{it.BlobKey, it.ThumbKey, it.PreviewKey, it.RenderKey, it.EmbedKey}
 	for _, f := range it.Files {
 		keys = append(keys, f.BlobKey, f.RenderKey)
 	}

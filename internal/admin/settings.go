@@ -63,6 +63,7 @@ var hints = map[string]hint{
 	"secrets.anonymous":           {Label: "Anonymous text secrets"},
 	"secrets.anonymous_max_bytes": {Label: "Anonymous max size", Kind: kindBytes},
 	"media.teasers":               {Label: "Video hover teasers"},
+	"media.embed_max_bytes":       {Label: "Max size in link previews", Kind: kindBytes},
 	"stats.retention_days":        {Label: "Keep raw visitor events", Unit: "days"},
 	"notify.read_retention_hours": {Label: "Keep read notifications", Unit: "hours", Help: "0 keeps them as long as raw visitor events"},
 	"storage.min_free_bytes":      {Label: "Free disk to keep", Kind: kindBytes},

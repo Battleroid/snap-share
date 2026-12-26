@@ -192,7 +192,7 @@ func (c *Client) errorOf(op string, res *http.Response) error {
 	return fmt.Errorf("media worker %s: %s (%s): %s", op, res.Status, e.Code, e.Message)
 }
 
-func (c *Client) post(ctx context.Context, op, src string, t media.Type, info *media.Info) (*http.Response, error) {
+func (c *Client) post(ctx context.Context, op, src string, t media.Type, info *media.Info, opts ...func(*Request)) (*http.Response, error) {
 	key, err := keyOf(src)
 	if err != nil {
 		return nil, err
@@ -201,6 +201,9 @@ func (c *Client) post(ctx context.Context, op, src string, t media.Type, info *m
 	if info != nil {
 		wi := wireInfo(*info)
 		req.Info = &wi
+	}
+	for _, o := range opts {
+		o(req)
 	}
 	return c.call(ctx, http.MethodPost, op, req)
 }
@@ -277,6 +280,23 @@ func (c *Client) Teaser(ctx context.Context, src string, t media.Type, info medi
 	}
 	defer func() { _ = res.Body.Close() }()
 	return writeDst(OpTeaser, dst, res, c.teaserMax)
+}
+
+// EmbedCopy writes the worker's link preview copy of src to dst and returns
+// its type.
+func (c *Client) EmbedCopy(ctx context.Context, src string, t media.Type, info media.Info, remux bool, maxBytes int64, dst string) (string, error) {
+	res, err := c.post(ctx, OpEmbed, src, t, &info, func(r *Request) { r.Remux, r.MaxBytes = remux, maxBytes })
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = res.Body.Close() }()
+	mime := res.Header.Get("Content-Type")
+	switch mime {
+	case "video/mp4", "image/jpeg", "image/png":
+	default:
+		return "", fmt.Errorf("media worker embed: unexpected type %q", mime)
+	}
+	return mime, writeDst(OpEmbed, dst, res, maxBytes)
 }
 
 // writeDst stores the body at dst, removing it on any error.

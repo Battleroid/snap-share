@@ -13,7 +13,7 @@ func MaybeRunLimited() {}
 
 // command refuses to run: the ffmpeg sandbox needs Linux rlimits and
 // process groups.
-func (r *Runner) command(context.Context, string, []string) (*exec.Cmd, error) {
+func (r *Runner) command(context.Context, string, []string, []string) (*exec.Cmd, error) {
 	return nil, fmt.Errorf("%w: ffmpeg runner needs linux", ErrUnsupported)
 }
 

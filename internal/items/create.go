@@ -282,6 +282,9 @@ type ItemJSON struct {
 	// MediaState is "pending" on the creation response while the preview (a
 	// thumbnail or poster) is still being made, and absent otherwise.
 	MediaState string `json:"media_state,omitempty"`
+	// LinkPreview is "pending" while the copy chat apps show for the link is
+	// still being made, and absent otherwise.
+	LinkPreview string `json:"link_preview,omitempty"`
 }
 
 // GistFileJSON is one file of a gist in API responses.
@@ -327,6 +330,9 @@ func (s *Service) JSON(it *Item, directLink bool) ItemJSON {
 		j.ThumbnailURL = s.contentURL(it, modeThumb, false)
 	case it.BlobKey != "" && viewKind(it.Kind, it.MIME, "") == viewImage:
 		j.ThumbnailURL = j.RawURL
+	}
+	if s.hooks.embedJob != nil && s.NeedsEmbedCopy(it) {
+		j.LinkPreview = "pending"
 	}
 	return j
 }

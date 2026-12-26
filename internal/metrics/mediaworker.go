@@ -9,7 +9,7 @@ import (
 
 // Label value sets of the media worker series.
 var (
-	MediaWorkerOps     = []string{"probe", "thumbnail", "poster", "teaser", "health"}
+	MediaWorkerOps     = []string{"probe", "thumbnail", "poster", "teaser", "embed", "health"}
 	MediaWorkerResults = []string{"ok", "unsupported", "too_large", "timeout", "error", "unavailable"}
 )
 

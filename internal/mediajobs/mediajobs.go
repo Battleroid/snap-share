@@ -56,6 +56,7 @@ type Runner interface {
 	ImageRunner
 	Poster(ctx context.Context, src string, t media.Type, dst string) error
 	Teaser(ctx context.Context, src string, t media.Type, info media.Info, dst string) error
+	EmbedCopy(ctx context.Context, src string, t media.Type, info media.Info, remux bool, maxBytes int64, dst string) (string, error)
 	// HasFFmpeg reports whether ffmpeg is configured; it need not be
 	// reachable at this moment.
 	HasFFmpeg() bool
@@ -147,6 +148,9 @@ func New(d Deps) (*Service, error) {
 			timeout = DefaultJobTimeout
 		}
 		d.Jobs.Handle(JobKind, n, timeout, s.handle)
+		if s.ffmpeg {
+			d.Jobs.Handle(EmbedJobKind, 1, embedJobTimeout, s.handleEmbed)
+		}
 	}
 	return s, nil
 }
@@ -217,6 +221,9 @@ func (s *Service) OnCreate(ctx context.Context, it *items.Item) {
 		if _, err := s.d.Jobs.Enqueue(ctx, JobKind, payload{ID: it.ID}); err != nil {
 			s.log.Error("media: enqueue", "item", it.ID, "err", err)
 		}
+	}
+	if t.Kind == media.KindVideo || t.Kind == media.KindImage {
+		s.queueEmbedFor(ctx, it.ID)
 	}
 }
 
@@ -407,6 +414,12 @@ func (s *Service) Process(ctx context.Context, id int64) error {
 			} else {
 				m.ThumbKey = key
 			}
+			// Saved now: the teaser takes a while, and a link pasted
+			// meanwhile needs the poster for its preview.
+			if gone, err := s.save(ctx, it.ID, m); gone || err != nil {
+				return err
+			}
+			m = items.Media{}
 			if teasers {
 				if key, err := s.output(ctx, dir, "teaser.mp4", func(dst string) error {
 					return s.timed("teaser", func() error { return s.run.Teaser(ctx, src, t, info, dst) })
@@ -459,19 +472,27 @@ func (s *Service) Process(ctx context.Context, id int64) error {
 	default:
 		return nil
 	}
-	if m != (items.Media{}) {
-		if err := s.d.Items.SetMedia(context.WithoutCancel(ctx), it.ID, m); err != nil {
-			if errors.Is(err, items.ErrNotFound) {
-				return nil
-			}
-			return err
-		}
+	if gone, err := s.save(ctx, it.ID, m); gone || err != nil {
+		return err
 	}
 	if err := stepErrors(errs); err != nil {
 		s.log.Info("media: job step failed", "item", it.ID, "mime", t.MIME, "err", err)
 		return classify(err)
 	}
 	return nil
+}
+
+// save records m, if there is anything in it. gone says the item no longer
+// exists.
+func (s *Service) save(ctx context.Context, id int64, m items.Media) (gone bool, err error) {
+	if m == (items.Media{}) {
+		return false, nil
+	}
+	err = s.d.Items.SetMedia(context.WithoutCancel(ctx), id, m)
+	if errors.Is(err, items.ErrNotFound) {
+		return true, nil
+	}
+	return false, err
 }
 
 // stepErrors joins the steps' errors. A deferral (the media worker

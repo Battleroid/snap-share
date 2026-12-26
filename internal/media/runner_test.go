@@ -464,7 +464,7 @@ func TestRunnerMaxParallel(t *testing.T) {
 func TestRunnerHelperEnvironment(t *testing.T) {
 	t.Setenv("SNAP_MEDIA_CANARY", "leaked")
 	r := newTestRunner(t, Config{})
-	cmd, err := r.command(t.Context(), r.ffprobeBin, nil)
+	cmd, err := r.command(t.Context(), r.ffprobeBin, nil, r.childLimits(job{}))
 	if err != nil {
 		t.Fatal(err)
 	}

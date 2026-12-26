@@ -95,6 +95,14 @@ type Item struct {
 	CreatedByKey int64  // the API key that created it; 0 for a browser session
 	RenderSize   int64  // bytes of the cached render, charged with Size
 
+	// The copy link previews use (embedcopy.go).
+	EmbedState  EmbedState
+	EmbedKey    string
+	EmbedMIME   string
+	EmbedSize   int64
+	EmbedWidth  int64
+	EmbedHeight int64
+
 	// Files are a gist's files in order, once loaded (LoadGistFiles); nil
 	// for other kinds and for gists read without them.
 	Files []GistFile
@@ -229,6 +237,9 @@ type Deps struct {
 	// SiteName is the site's name (site.name), for oEmbed's provider_name.
 	// Nil uses "snap".
 	SiteName func() string
+	// VideoCard is the path of the image a link preview shows for a video
+	// that has no poster (yet). "" shows none.
+	VideoCard string
 	// Now is the clock (nil: time.Now).
 	Now func() time.Time
 }
@@ -255,6 +266,8 @@ type Service struct {
 	counts counters
 	ev     events // visitor event capture (events.go)
 
+	embedWait chan struct{} // crawlers waiting for a poster (embedcopy.go)
+
 	upMu sync.Mutex
 	ups  map[string]*upState
 
@@ -280,6 +293,7 @@ func New(d Deps) (*Service, error) {
 		missAll:         ratelimit.New(MissesPerMinuteAll, time.Minute, MissesPerMinuteAll).Named("slug_miss_all", d.Metrics),
 		createLimit:     ratelimit.New(CreatesPerMinute, time.Minute, CreatesBurst).Named("item_create", d.Metrics),
 		counts:          counters{m: map[int64]*counterDelta{}},
+		embedWait:       make(chan struct{}, embedWaiters),
 		ups:             map[string]*upState{},
 		ev:              newEvents(d),
 	}

@@ -30,6 +30,8 @@ type Info struct {
 	Orientation int
 	// VideoCodec and AudioCodec are ffprobe codec names, e.g. "h264".
 	VideoCodec, AudioCodec string
+	// PixFmt is ffprobe's pixel format of the video stream, e.g. "yuv420p".
+	PixFmt string
 }
 
 // Probe reads dimensions, duration and stream layout. Go-decodable images
@@ -102,7 +104,7 @@ const probeMaxBytes = 1 << 20
 
 // ffprobeShow limits ffprobe's output to the fields read below.
 const ffprobeShow = "format=duration" +
-	":stream=index,codec_type,codec_name,width,height,duration,nb_frames" +
+	":stream=index,codec_type,codec_name,pix_fmt,width,height,duration,nb_frames" +
 	":stream_disposition=attached_pic:stream_side_data=rotation" +
 	":stream_group=index,type:stream_group_component=width,height"
 
@@ -110,6 +112,7 @@ type ffprobeJSON struct {
 	Streams []struct {
 		CodecType   string `json:"codec_type"`
 		CodecName   string `json:"codec_name"`
+		PixFmt      string `json:"pix_fmt"`
 		Width       int    `json:"width"`
 		Height      int    `json:"height"`
 		Duration    string `json:"duration"`
@@ -159,7 +162,7 @@ func (p *ffprobeJSON) info(t Type) Info {
 	for _, s := range p.Streams {
 		switch {
 		case s.CodecType == "video" && s.Disposition.AttachedPic == 0 && !info.HasVideo:
-			info.HasVideo, info.VideoCodec = true, s.CodecName
+			info.HasVideo, info.VideoCodec, info.PixFmt = true, s.CodecName, s.PixFmt
 			info.Width, info.Height = s.Width, s.Height
 			for _, sd := range s.SideData {
 				if r := math.Mod(math.Abs(sd.Rotation), 180); r > 45 && r < 135 {

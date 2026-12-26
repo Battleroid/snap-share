@@ -306,7 +306,7 @@ func (q *Queue) runOne(ctx context.Context, name string, k *kind) (bool, error) 
 		return tx.QueryRowContext(ctx, `UPDATE jobs SET state = 'running', attempts = attempts + 1, locked_until = ?, updated_at = ?
 			WHERE id = (SELECT id FROM jobs WHERE kind = ? AND state = 'queued' AND run_after <= ? ORDER BY run_after, id LIMIT 1)
 			RETURNING id, payload, attempts, max_attempts`,
-			db.Millis(now.Add(q.lease)), db.Millis(now), name, db.Millis(now)).Scan(&id, &payload, &attempts, &maxTries)
+			db.Millis(now.Add(max(q.lease, k.timeout+time.Minute))), db.Millis(now), name, db.Millis(now)).Scan(&id, &payload, &attempts, &maxTries)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil

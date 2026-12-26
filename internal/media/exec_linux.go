@@ -168,15 +168,15 @@ func cStrings(ss []string) ([]*byte, error) {
 
 // command starts bin in its own process group, which is SIGKILLed when ctx
 // ends. By default it goes through the re-exec helper (environment:
-// helperEnv), which applies childLimits. With Config.Direct it execs bin
+// helperEnv), which applies limits (childLimits). With Config.Direct it execs bin
 // itself, with an empty environment, under the container's limits.
-func (r *Runner) command(ctx context.Context, bin string, args []string) (*exec.Cmd, error) {
+func (r *Runner) command(ctx context.Context, bin string, args, limits []string) (*exec.Cmd, error) {
 	var cmd *exec.Cmd
 	if r.cfg.Direct {
 		cmd = exec.CommandContext(ctx, bin, args...) //nolint:gosec // fixed binaries; args built by Runner.args
 		cmd.Env = []string{}                         // empty, not nil: nil inherits ours
 	} else {
-		argv := append([]string{r.self, execSentinel}, r.childLimits()...)
+		argv := append([]string{r.self, execSentinel}, limits...)
 		argv = append(argv, bin)
 		argv = append(argv, args...)
 		cmd = exec.CommandContext(ctx, r.self) //nolint:gosec // fixed binaries; args built by Runner.args

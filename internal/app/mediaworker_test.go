@@ -265,15 +265,15 @@ func TestMediaWorkerHealthGauge(t *testing.T) {
 	if up() != 0 {
 		t.Fatal("up with a refused token at startup")
 	}
-	set(http.StatusOK, `{"protocol":1,"version":"v1.2.3","ffmpeg":"8.1"}`)
+	set(http.StatusOK, `{"protocol":2,"version":"v1.2.3","ffmpeg":"8.1"}`)
 	if err := s.App.CheckMediaWorker(t.Context()); err != nil || up() != 1 {
 		t.Fatalf("good answer: %v, up %v", err, up())
 	}
-	if v, ok := metric(t, s.App, "snap_media_worker_info", map[string]string{"version": "v1.2.3", "protocol": "1"}); !ok || v != 1 {
+	if v, ok := metric(t, s.App, "snap_media_worker_info", map[string]string{"version": "v1.2.3", "protocol": "2"}); !ok || v != 1 {
 		t.Error("no snap_media_worker_info for v1.2.3")
 	}
-	set(http.StatusOK, `{"protocol":2,"version":"v2.0.0","ffmpeg":"9"}`)
-	if err := s.App.CheckMediaWorker(t.Context()); err == nil || !strings.Contains(err.Error(), "protocol 2") || up() != 0 {
+	set(http.StatusOK, `{"protocol":3,"version":"v2.0.0","ffmpeg":"9"}`)
+	if err := s.App.CheckMediaWorker(t.Context()); err == nil || !strings.Contains(err.Error(), "protocol 3") || up() != 0 {
 		t.Errorf("protocol mismatch: %v, up %v", err, up())
 	}
 	if _, ok := metric(t, s.App, "snap_media_worker_info", map[string]string{"version": "v1.2.3"}); ok {
@@ -351,7 +351,7 @@ func TestMediaWorkerProcessesVideo(t *testing.T) {
 		if it, err = s.App.Items.Get(t.Context(), id); err != nil {
 			t.Fatal(err)
 		}
-		if it.ThumbKey != "" && it.PreviewKey != "" {
+		if it.ThumbKey != "" && it.PreviewKey != "" && it.EmbedState != items.EmbedUnknown {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -366,16 +366,22 @@ func TestMediaWorkerProcessesVideo(t *testing.T) {
 	if code, body := fetch(t, s, req); code != 200 || !bytes.HasPrefix([]byte(body), []byte{0xff, 0xd8, 0xff}) {
 		t.Errorf("poster: %d, %d bytes", code, len(body))
 	}
-	var jobID int64
-	if err := s.App.DB.R.QueryRow(`SELECT id FROM jobs WHERE kind = ?`, mediajobs.JobKind).Scan(&jobID); err != nil {
-		t.Fatal(err)
-	}
-	want := "job-" + strconv.FormatInt(jobID, 10) + "-1"
-	for _, op := range []string{"probe", "poster", "teaser"} {
-		if ids := w.requests(op); len(ids) != 1 || ids[0] != want {
-			t.Errorf("%s request ids %q, want [%s]", op, ids, want)
+	run := func(kind string) string {
+		var jobID int64
+		if err := s.App.DB.R.QueryRow(`SELECT id FROM jobs WHERE kind = ?`, kind).Scan(&jobID); err != nil {
+			t.Fatal(err)
 		}
-		if n, _ := metric(t, s.App, "snap_media_worker_requests_total", map[string]string{"op": op, "result": "ok"}); n != 1 {
+		return "job-" + strconv.FormatInt(jobID, 10) + "-1"
+	}
+	process, embed := run(mediajobs.JobKind), run(mediajobs.EmbedJobKind) // the embed job probes the clip itself
+	for op, want := range map[string][]string{"probe": {process, embed}, "poster": {process}, "teaser": {process}} {
+		ids := w.requests(op)
+		slices.Sort(ids)
+		slices.Sort(want)
+		if !slices.Equal(ids, want) {
+			t.Errorf("%s request ids %q, want %q", op, ids, want)
+		}
+		if n, _ := metric(t, s.App, "snap_media_worker_requests_total", map[string]string{"op": op, "result": "ok"}); int(n) != len(want) {
 			t.Errorf("%s ok counted %v", op, n)
 		}
 	}

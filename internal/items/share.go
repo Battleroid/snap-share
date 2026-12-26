@@ -147,6 +147,7 @@ func (s *Service) sharePage(w http.ResponseWriter, r *http.Request, it *Item, ow
 		s.gistPage(w, r, it, owner)
 		return
 	}
+	it = s.awaitEmbed(r, it)
 	v, err := s.shareView(r.Context(), it, owner)
 	if err != nil {
 		s.fail(w, r, err)

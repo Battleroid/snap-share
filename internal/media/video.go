@@ -126,7 +126,7 @@ func (r *Runner) Teaser(ctx context.Context, src string, t Type, info Info, dst 
 		err = fmt.Errorf("%w: no teaser for %s", ErrUnsupported, t.MIME)
 	}
 	if err == nil {
-		err = r.checkTeaser(dst)
+		err = checkOutput("teaser", dst, r.cfg.TeaserMaxBytes)
 	}
 	if err != nil {
 		_ = os.Remove(dst)
@@ -135,19 +135,20 @@ func (r *Runner) Teaser(ctx context.Context, src string, t Type, info Info, dst 
 	return nil
 }
 
-func (r *Runner) checkTeaser(dst string) error {
+// checkOutput checks a finished file's size and makes it private.
+func checkOutput(what, dst string, maxBytes int64) error {
 	fi, err := os.Stat(dst)
 	if err != nil {
-		return fmt.Errorf("media: teaser: %w", err)
+		return fmt.Errorf("media: %s: %w", what, err)
 	}
 	switch {
 	case fi.Size() == 0:
-		return errors.New("media: teaser is empty")
-	case fi.Size() > r.cfg.TeaserMaxBytes:
-		return fmt.Errorf("%w: teaser is %d bytes, cap %d", ErrTooLarge, fi.Size(), r.cfg.TeaserMaxBytes)
+		return fmt.Errorf("media: %s is empty", what)
+	case fi.Size() > maxBytes:
+		return fmt.Errorf("%w: %s is %d bytes, cap %d", ErrTooLarge, what, fi.Size(), maxBytes)
 	}
 	if err := os.Chmod(dst, 0o600); err != nil {
-		return fmt.Errorf("media: teaser: %w", err)
+		return fmt.Errorf("media: %s: %w", what, err)
 	}
 	return nil
 }

@@ -55,13 +55,14 @@ As a result:
 
 | Request | Event |
 |---|---|
-| a preview bot fetches the page, raw file, download or thumbnail | `preview`, with the bot's name |
+| a preview bot fetches the page, raw file, download, thumbnail or link preview copy | `preview`, with the bot's name |
 | the share page as a document (`Sec-Fetch-Dest: document`), or by a client without fetch metadata (curl) | `view` |
 | a short link | `click` |
 | `/download`, or the raw file opened as a document (a new tab) | `download` |
 | the raw file as a subresource (image, video, audio, iframe, fetch) of a page that is not snap's | `embed`, with that site's host |
 | a raw file with a foreign `Referer` and no fetch metadata | `embed` |
 | the video player page (`/{slug}/player`), loaded by a person | `embed` |
+| the link preview copy (`/{slug}/embed`), fetched by anything but a preview bot | `embed` |
 | raw audio or video played from the share page, or Range requests without fetch metadata | `play` |
 | anything else without fetch metadata (curl downloading the raw file) | `download` |
 | the share page's own images, thumbnails, hover teasers | nothing |

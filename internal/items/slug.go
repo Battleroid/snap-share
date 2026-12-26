@@ -251,9 +251,10 @@ const (
 	modeThumb
 	modePreview
 	modePlayer // the frameable video player (embed.go)
+	modeEmbed  // the link preview copy (embedcopy.go)
 )
 
-var subModes = map[string]mode{"raw": modeRaw, "download": modeDownload, "thumb": modeThumb, "preview": modePreview, "player": modePlayer}
+var subModes = map[string]mode{"raw": modeRaw, "download": modeDownload, "thumb": modeThumb, "preview": modePreview, "player": modePlayer, "embed": modeEmbed}
 
 // parsePath splits a fallback path into slug and mode:
 //
@@ -264,6 +265,7 @@ var subModes = map[string]mode{"raw": modeRaw, "download": modeDownload, "thumb"
 //	/{slug}/thumb      thumbnail
 //	/{slug}/preview    hover teaser
 //	/{slug}/player     video player for chat apps' iframes
+//	/{slug}/embed      copy for link previews
 func parsePath(p string) (string, mode, bool) {
 	p, ok := strings.CutPrefix(p, "/")
 	if !ok || p == "" {

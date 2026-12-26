@@ -62,6 +62,9 @@ func registerMedia(a *App) error {
 		return fmt.Errorf("media: %w", err)
 	}
 	a.Items.SetMediaJobs(a.Media.JobStates) // the owner's "processing" markers
+	if a.Media.FFmpeg() {
+		a.Items.SetEmbedJobs(a.Media.QueueEmbed) // link preview copies
+	}
 	return nil
 }
 

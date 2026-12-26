@@ -88,6 +88,9 @@ func (s *Service) eventKind(r *http.Request, it *Item, m mode, c stats.Class) (s
 	case modeDownload:
 		// An <img> on one of our pages (Markdown) pointing at /download.
 		return stats.KindDownload, !s.selfEmbedded(r)
+	case modeEmbed:
+		// The copy in a link preview, or in the player page.
+		return stats.KindEmbed, true
 	case modeRaw:
 	default: // thumbnails and teasers
 		return "", false
