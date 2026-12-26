@@ -7,7 +7,7 @@
 // history restore), so elements are looked up when needed and every listener
 // is delegated from document.
 
-import { pbToast as toast, pbNoticeInto, pbBusy } from "../vendor/patchbay/patchbay.mjs";
+import { pbToast as toast, pbNoticeInto, pbBusy, pbPlace } from "../vendor/patchbay/patchbay.mjs";
 import { api } from "./api.js";
 import { openEdit } from "./item-edit.js";
 import { setFieldError, clearFieldErrors } from "./field-error.js";
@@ -19,6 +19,24 @@ const on = (type, sel, fn) =>
     const el = e.target instanceof Element ? e.target.closest(sel) : null;
     if (el) fn(e, el);
   });
+
+// The bulk bar's Actions menu (#bulk-menu) outlives the swaps that make the
+// bar and its Actions button again, and the kit places a popover against the
+// button it first bound: after a swap that one is detached, measures 0,0 and
+// the menu opened in the page's top left corner. Place it against the button
+// on the page now. toggle does not bubble, so this listens in the capture
+// phase; the frame runs after every toggle listener, the kit's included, and
+// before the menu is painted.
+document.addEventListener("toggle", (e) => {
+  const menu = e.target;
+  if (!(menu instanceof Element) || menu.id !== "bulk-menu" || e.newState !== "open") return;
+  requestAnimationFrame(() => {
+    const button = $('[popovertarget="bulk-menu"]');
+    if (button?.isConnected && menu.matches(":popover-open")) {
+      pbPlace(button, menu, { align: menu.dataset.align || button.dataset.align });
+    }
+  });
+}, true);
 
 // Selection: the checked rows on this page, or (all) every item matching the
 // filter, sent as the filter plus the count the page showed (the server
