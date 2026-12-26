@@ -20,7 +20,7 @@ type contentRow struct {
 	Visibility                   string
 	CreatedAt                    time.Time
 	ExpiresAt                    *time.Time
-	Views                        int64
+	Views                        int
 	Password                     bool
 	Picture                      string // a thumbnail anyone with the link may load, or ""
 	Icon                         string // the type icon, as on the dashboard (albums.Icon)
@@ -54,7 +54,7 @@ func (a *Admin) contentPage(w http.ResponseWriter, r *http.Request) {
 		row := contentRow{
 			ID: it.ID, Owner: dash(it.OwnerName), Name: it.Name(), URL: a.d.Items.PublicURL(it.Slug), Kind: items.TypeOf(it.Item),
 			Size: web.HumanBytes(it.Size), Visibility: string(it.Visibility), CreatedAt: it.CreatedAt,
-			ExpiresAt: it.ExpiresAt, Views: it.Views, Password: it.PasswordHash != "", Icon: albums.Icon(it.Item),
+			ExpiresAt: it.ExpiresAt, Views: int(it.Views), Password: it.PasswordHash != "", Icon: albums.Icon(it.Item),
 		}
 		// A private or locked item's thumbnail is its owner's only, and an
 		// expired one is gone. Thumbnails record no event (items.eventKind).

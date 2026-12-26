@@ -40,11 +40,11 @@ Content's kinds are `image`, `video`, `audio`, `text`, `other`, `paste`, `gist`,
 
 A part snap can't use, such as `kind:nope`, filters nothing, and a notice says so.
 
-Click a column header to sort by it, and again to turn the order around. Sorting covers every page, not just the one you see. On phones, and in the audit log, a select above the table sorts instead. The address holds the filter and the order, so you can bookmark a list.
+Click a column header to sort by it, and again to turn the order around. Sorting covers every page, not just the one you see. On phones each row is a name with its details in small text under it, and a select above the table sorts. The audit log always sorts with the select. The address holds the filter and the order, so you can bookmark a list.
 
 ## Users
 
-A table of accounts. The user cell holds the name with badges only for `admin` and `disabled` (a disabled row is muted; your own row says `you`), and the email with a verified or unverified mark. Sign-in shows icons for passkeys (with the count), the authenticator app and a linked SSO account; hover one for details, such as the recovery codes left. Then the item count, storage used (with a meter when the user has a quota), and the last sign-in. On a phone each user is a labeled card. The row menu has Edit, Reset password, Disable or Enable, and Delete. Reset password and Disable ask first.
+A table of accounts. The user cell holds the name with badges only for `admin` and `disabled` (a disabled row is muted; your own row says `you`), and the email with a verified or unverified mark. Sign-in shows icons for passkeys (with the count), the authenticator app and a linked SSO account; hover one for details, such as the recovery codes left. Then the item count, storage used (with a meter when the user has a quota), and the last sign-in. On a phone the item count, storage and last sign-in are under the email. The row menu has Edit, Reset password, Disable or Enable, and Delete. Reset password and Disable ask first.
 
 - **New user**: a username, an optional email address and a role. With password sign-in on, snap issues a link to set a password, valid once for 24 hours. With SMTP configured and an address given, the link is emailed; otherwise it is shown once on the page for you to pass on. An address you enter is treated as verified.
 - **Role**: `user` or `admin`.

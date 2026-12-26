@@ -170,12 +170,12 @@ test("album tiles: Space on the handle, arrows and Space reorder them, and the t
   expect(Math.abs(m.x - b.x)).toBeLessThan(260);
 });
 
-test("on a phone, tables become labeled cards and no page scrolls sideways", async ({ browser }) => {
+test("on a phone, the users list keeps every value and no page scrolls sideways", async ({ browser }) => {
   const page = await signedIn(browser, { width: 375, height: 800 });
   await page.goto("/admin/users");
   const row = page.locator(`tr[data-user="${user}"]`);
-  await expect(row.locator('td[data-label="Storage"]')).toBeVisible(); // was dropped on phones
-  await expect(row.locator('td[data-label="Last sign-in"]')).toBeVisible();
+  await expect(row.locator(".app-list-sub")).toBeVisible();
+  await expect(row.locator(".app-list-sub")).toContainText(/\d+ items? · .*B · signed in /); // these columns are gone on phones
   for (const path of ["/admin/users", "/admin/content", "/settings/integrations", "/settings/notifications", "/settings/security", "/settings/keys"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
@@ -189,9 +189,13 @@ test("the account menu is a menu: arrow keys move through it", async ({ browser 
   await page.keyboard.press("Enter");
   const items = page.locator("#account-menu").getByRole("menuitem");
   await expect(items).toHaveCount(2);
-  await items.first().focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(items.last()).toBeFocused();
+  // The kit focuses the first entry a moment after the menu opens, which can
+  // land after the key press: try again then.
+  await expect(async () => {
+    await items.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.last()).toBeFocused({ timeout: 500 });
+  }).toPass();
 });
 
 test("New album opens its dialog through the kit's opener", async ({ browser }) => {

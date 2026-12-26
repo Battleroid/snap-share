@@ -123,6 +123,11 @@ test("on a phone a select sorts, and nothing scrolls sideways", async ({ browser
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
   }
+  // A row is a name with its details under it, not a card a screen tall.
+  await page.goto(`/admin/content?q=${tag}`);
+  const row = page.locator("#list-results tbody tr").first();
+  await expect(row.locator(".app-list-sub")).toContainText(`${user} · paste · 300 B`);
+  expect((await row.boundingBox()).height).toBeLessThan(100);
 });
 
 test("secrets start with the active ones, as a filter that can be removed", async ({ browser }) => {

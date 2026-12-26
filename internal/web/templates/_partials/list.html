@@ -16,7 +16,7 @@ as the filters change).
     <ul class="pb-qf__menu" hidden></ul>
     <script type="application/json">{{.list.Filter}}</script>
   </div>
-  <button class="pb-btn pb-btn--ghost" type="button" data-listfilter-clear hidden>Clear filters</button>
+  <button class="pb-btn pb-btn--ghost" type="button" data-listfilter-clear aria-label="Clear filters" hidden>{{template "pb.icon" "close"}}<span class="app-hide-sm">Clear filters</span></button>
   <button class="pb-btn" type="submit" data-listfilter-button>{{template "pb.icon" "filter"}}Filter</button>
 </form>{{end}}
 
@@ -24,13 +24,14 @@ as the filters change).
 {{define "list.problems"}}{{if .Problems}}{{template "pb.notice" (dict "status" "warn" "title" "Part of the filter was ignored" "body" (join .Problems " "))}}{{end}}{{end}}
 
 {{/*
-list.sort: the order as a select for phones, where the kit's stacked layout
-hides the headers. It is in the page at every width, because its value is
+list.sort: the order as a select for phones, where only the first column and
+its header show. It is in the page at every width, because its value is
 also what keeps the order while filtering. Put it in the table's wrap, before
 the table. The audit log has its own, always shown.
   list    the *listView
 */}}
 {{define "list.sort"}}<div class="pb-toolbar app-list-sort"><span class="pb-select pb-select--sm"><select name="sort" form="list-form" aria-label="Sort" data-listfilter-sort>{{range .list.Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></span></div>{{end}}
 
-{{/* list.th: a sortable header (kit DataTable, sorted on the server across all pages). Call with $d.List.Th "size" "Size" true (key, label, right-aligned). */}}
+{{/* list.th: a sortable header (kit DataTable, sorted on the server across all pages). Call with $d.List.Th "size" "Size" true (key, label, right-aligned). list.thw is one that leaves a narrow list, where its value is on the .app-list-sub line of the first cell. */}}
+{{define "list.thw"}}<th class="{{with .Class}}{{.}} {{end}}app-list-wide" aria-sort="{{.Aria}}"><button class="pb-th-sort" type="submit" form="list-form" name="sort" value="{{.Next}}">{{.Label}}</button></th>{{end}}
 {{define "list.th"}}<th{{with .Class}} class="{{.}}"{{end}} aria-sort="{{.Aria}}"><button class="pb-th-sort" type="submit" form="list-form" name="sort" value="{{.Next}}">{{.Label}}</button></th>{{end}}
