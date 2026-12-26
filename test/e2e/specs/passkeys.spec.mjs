@@ -73,7 +73,8 @@ async function virtualAuthenticator(page) {
 test("add a passkey, sign in with it, use it as the second step, remove it", async ({ browser, request }) => {
   test.skip(!process.env.E2E_USER || !process.env.E2E_PASSWORD, "set E2E_USER and E2E_PASSWORD for an admin account");
   test.setTimeout(120_000);
-  const name = `pk-${Date.now().toString(36)}`;
+  // Repeats start in parallel, so the time alone can give two workers the same name.
+  const name = `pk-${Date.now().toString(36)}-${test.info().workerIndex}`;
   const email = `${name}@e2e.invalid`;
 
   await test.step("an admin creates the user", async () => {
@@ -85,7 +86,7 @@ test("add a passkey, sign in with it, use it as the second step, remove it", asy
     await admin.locator('input[name="username"]').fill(name);
     await admin.locator('input[name="email"]').fill(email);
     await admin.getByRole("button", { name: "Create user" }).click();
-    await expect(admin.getByText(`Created ${name}.`, { exact: false })).toBeVisible();
+    await expect(admin.locator(".pb-toast", { hasText: `Created ${name}.` })).toBeVisible();
     await ctx.close();
   });
 
@@ -164,7 +165,7 @@ test("add a passkey, sign in with it, use it as the second step, remove it", asy
     await dialog.getByRole("button", { name: "Use a passkey" }).click();
     await expect(page).toHaveURL(/saved=passkey_removed/);
     await expect(page.getByText("none added")).toBeVisible();
-    await expect(page.getByText("Passkey removed.")).toBeVisible();
+    await expect(page.locator(".pb-toast", { hasText: "Passkey removed." })).toBeVisible();
     // The password alone signs in again.
     await signOut(page);
     await page.locator('input[name="login"]').fill(name);

@@ -65,7 +65,8 @@ test("overview shows the site at a glance", async () => {
 });
 
 test("create a user, set a quota, disable them", async () => {
-  const name = `qa-${Date.now().toString(36)}`;
+  // Repeats start in parallel, so the time alone can give two workers the same name.
+  const name = `qa-${Date.now().toString(36)}-${test.info().workerIndex}`;
 
   await page.goto("/admin/users");
   await page.getByRole("link", { name: "New user" }).click();
@@ -73,12 +74,12 @@ test("create a user, set a quota, disable them", async () => {
   await page.locator('input[name="email"]').fill(`${name}@e2e.invalid`);
   await page.getByRole("button", { name: "Create user" }).click();
   // The e2e stack has SMTP (Mailpit), so the set-password link is emailed.
-  await expect(page.getByText(`Created ${name}. A link to set a password was sent to ${name}@e2e.invalid.`)).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: `Created ${name}. A link to set a password was sent to ${name}@e2e.invalid.` })).toBeVisible();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
   await page.locator('input[name="quota"]').fill("10 MB");
   await page.getByRole("button", { name: "Save limits" }).click();
-  await expect(page.getByText("Limits saved.")).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: "Limits saved." })).toBeVisible();
   await expect(page.locator('input[name="quota"]')).toHaveValue("10 MB");
   await expect(page.locator(".pb-dl dd", { hasText: /of 10 MB$/ })).toBeVisible();
 
@@ -86,7 +87,7 @@ test("create a user, set a quota, disable them", async () => {
   const dialog = page.getByRole("dialog", { name: `Disable ${name}?` });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Disable" }).click();
-  await expect(page.getByText("User disabled.")).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: "User disabled." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Enable" })).toBeVisible();
 
   await page.goto(`/admin/users?q=${name}`);
@@ -126,7 +127,7 @@ test("a labelled invite: copy its link again, revoke it, remove it", async () =>
   await page.getByRole("menuitem", { name: "Revoke…" }).click();
   const revoke = page.getByRole("dialog", { name: "Revoke this invite?" });
   await revoke.getByRole("button", { name: "Revoke invite" }).click();
-  await expect(page.getByText("Invite revoked.")).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: "Invite revoked." })).toBeVisible();
   await expect(page.locator("tr", { hasText: label })).toHaveCount(0);
 
   // Finished invites are under all, where they can be removed.
@@ -138,7 +139,7 @@ test("a labelled invite: copy its link again, revoke it, remove it", async () =>
   await page.getByRole("menuitem", { name: "Remove…" }).click();
   const remove = page.getByRole("dialog", { name: "Remove this invite?" });
   await remove.getByRole("button", { name: "Remove invite" }).click();
-  await expect(page.getByText("Invite removed.")).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: "Invite removed." })).toBeVisible();
   await expect(page).toHaveURL(/show=all/);
   await expect(page.locator("tr", { hasText: label })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -193,7 +194,7 @@ test("burn a secret by its link; the key never leaves the browser", async ({ bro
   const dialog = page.getByRole("dialog", { name: "Burn this secret?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Burn" }).click();
-  await expect(page.getByText("Secret burned. Its link no longer works.")).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: "Secret burned. Its link no longer works." })).toBeVisible();
   page.off("request", record);
   expect(posted.some((p) => p.includes("/admin/secrets/burn"))).toBeTruthy();
   expect(posted.some((p) => p.includes(key) || p.includes(encodeURIComponent(key)))).toBeFalsy();
@@ -231,7 +232,7 @@ test("the users row menu asks before Reset password and Disable", async () => {
   const disable = page.getByRole("dialog", { name: `Disable ${name}?` });
   await expect(disable).toBeVisible();
   await disable.getByRole("button", { name: "Disable user" }).click();
-  await expect(page.getByText("User disabled.")).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: "User disabled." })).toBeVisible();
   await expect(row.locator('.pb-badge[data-status="paused"]')).toHaveText("disabled");
   expect(errors).toEqual([]);
 });
@@ -259,7 +260,7 @@ test("API keys hide revoked ones behind active and all", async () => {
   await row.getByRole("button", { name: `Actions for ${name}` }).click();
   await page.getByRole("menuitem", { name: "Revoke…" }).click();
   await page.getByRole("dialog", { name: `Revoke ${name}?` }).getByRole("button", { name: "Revoke key" }).click();
-  await expect(page.getByText("Key revoked.")).toBeVisible();
+  await expect(page.locator(".pb-toast", { hasText: "Key revoked." })).toBeVisible();
   await expect(page.locator("tr", { hasText: name })).toHaveCount(0);
   // "all" brings it back, muted and marked.
   await page.getByRole("radio", { name: "all" }).check({ force: true });
