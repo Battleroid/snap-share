@@ -1,26 +1,27 @@
-{{define "content"}}{{$d := .Data}}{{$filtered := or $d.Q $d.Owner $d.Kind}}
+{{define "content"}}{{$d := .Data}}{{$l := $d.List}}
 <section class="pb-stack">
-  {{template "page.head" (dict "title" "Content" "meta" (list "every user" "newest first") "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Content")))}}
+  {{template "page.head" (dict "title" "Content" "meta" (list "every user") "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Content")))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
 
-  {{if or $d.Rows $filtered}}
-  <div class="pb-tablewrap">
-    <form class="pb-toolbar" method="get" action="/admin/content" role="search">
-      <span class="pb-input pb-input--sm app-grow">{{template "pb.icon" "search"}}<input type="search" name="q" value="{{$d.Q}}" placeholder="Search by name, link or target" aria-label="Search items"></span>
-      <span class="pb-input pb-input--sm"><input name="owner" value="{{$d.Owner}}" placeholder="owner" aria-label="Owner" autocomplete="off" spellcheck="false"></span>
-      <span class="pb-select pb-select--sm"><select name="kind" aria-label="Kind">{{range $d.Kinds}}<option value="{{.value}}"{{if eq (print .value) $d.Kind}} selected{{end}}>{{.label}}</option>{{end}}</select></span>
-      <button class="pb-btn pb-btn--sm" type="submit">{{template "pb.icon" "filter"}}Filter</button>
-    </form>
+  {{if or $d.Rows $l.Q}}
+  {{template "list.filter" (dict "list" $l "label" "Filter items" "placeholder" "-owner:ann kind:video size>100mb")}}
+  <div class="pb-stack pb-stack--sm app-list" id="list-results">
+  {{template "list.problems" $l}}
+  {{/* The checkboxes belong to the bulk form in the bar; js/admin.js puts the count in its question. */}}
+  <div class="pb-tablewrap" data-bulk>
+    {{template "list.sort" (dict "list" $l)}}
     <div class="pb-tablescroll" data-stack>
       <table class="pb-table">
         {{if $d.Rows}}<thead><tr>
-          <th>Name</th><th>Owner</th><th>Kind</th><th class="pb-num">Size</th>
-          <th class="pb-num">Views</th><th>Created</th><th>Expires</th>
+          <th class="pb-cell-check"><input type="checkbox" class="pb-check" data-all aria-label="Select all on this page"></th>
+          {{template "list.th" ($l.Th "name" "Name" false)}}{{template "list.th" ($l.Th "owner" "Owner" false)}}{{template "list.th" ($l.Th "kind" "Kind" false)}}{{template "list.th" ($l.Th "size" "Size" true)}}
+          {{template "list.th" ($l.Th "views" "Views" true)}}{{template "list.th" ($l.Th "created" "Created" false)}}{{template "list.th" ($l.Th "expires" "Expires" false)}}
           <th class="pb-cell-actions"><span class="pb-sr">Actions</span></th>
         </tr></thead>{{end}}
         <tbody>
         {{range $d.Rows}}
           <tr>
+            <td class="pb-cell-check"><input type="checkbox" class="pb-check" data-row name="id" value="{{.ID}}" form="bulk-form" aria-label="Select {{.Name}}"></td>
             <td class="app-cell-fill"><span class="pb-person__name app-pname"><span class="pb-item__lead{{if .Picture}} pb-item__lead--thumb{{end}}">{{if .Picture}}<img src="{{.Picture}}" alt="" loading="lazy">{{else}}{{template "pb.icon" .Icon}}{{end}}</span><a class="pb-link pb-link--quiet pb-table__name pb-truncate app-shrink" href="{{.URL}}" title="{{.Name}}">{{.Name}}</a><span class="app-fixed">{{template "item.visibility" (dict "visibility" .Visibility "password" .Password "exceptions" true)}}</span></span></td>
             <td class="pb-mono app-nowrap">{{$a := avatar .Owner}}<a class="pb-person pb-link pb-link--quiet" href="/admin/content?owner={{.Owner}}"><span class="pb-avatar pb-avatar--sm" data-c="{{$a.Color}}" aria-hidden="true">{{$a.Initials}}</span><span class="pb-mono">{{.Owner}}</span></a></td>
             <td class="pb-mono app-nowrap">{{.Kind}}</td>
@@ -36,12 +37,19 @@
             </td>
           </tr>
         {{else}}
-          {{template "page.emptyrow" (dict "cols" 8 "icon" "search" "title" "Nothing matches" "body" "Search looks at names, links and link targets." "action" (dict "label" "Clear filters" "href" "/admin/content"))}}
+          {{template "page.emptyrow" (dict "cols" 9 "icon" "search" "title" "Nothing matches" "body" "Plain words look in names, links and link targets." "action" (dict "label" "Clear filters" "href" "/admin/content"))}}
         {{end}}
         </tbody>
       </table>
     </div>
-    {{template "table.foot" (dict "total" $d.Pager.Total "one" "item" "many" "items" "from" $d.Pager.From "to" $d.Pager.To "page" $d.Pager.Page "pages" $d.Pager.Pages "href" $d.Pager.Href)}}
+    <div hx-boost="true" hx-target="#list-results" hx-select="#list-results" hx-swap="outerHTML" hx-push-url="true">{{template "table.foot" (dict "total" $d.Pager.Total "one" "item" "many" "items" "from" $d.Pager.From "to" $d.Pager.To "page" $d.Pager.Page "pages" $d.Pager.Pages "href" $d.Pager.Href)}}</div>
+    <div class="pb-bulkbar" role="region" aria-label="Bulk actions" hidden>
+      <span class="pb-bulkbar__count" data-bulk-count aria-live="polite"></span>
+      <span class="pb-bulkbar__sep"></span>
+      <form method="post" action="/admin/content/delete" id="bulk-form"><input type="hidden" name="back" value="{{$d.Back}}"><button class="pb-btn pb-btn--danger pb-btn--sm" type="submit" name="confirm" value="1" disabled data-confirm-enable data-bulk-delete data-confirm="Delete the selected items?" data-confirm-body="They are deleted with their files, and their links stop working. This cannot be undone." data-confirm-ok="Delete items">{{template "pb.icon" "trash"}}Delete…</button></form>
+      <button class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" type="button" data-bulk-clear aria-label="Clear selection" title="Clear selection">{{template "pb.icon" "close"}}</button>
+    </div>
+  </div>
   </div>
   {{else}}
   {{template "page.empty" (dict "icon" "folder" "title" "Nothing shared yet" "body" "Items people upload, paste or link appear here for moderation.")}}

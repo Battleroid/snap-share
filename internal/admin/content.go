@@ -1,9 +1,11 @@
 package admin
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Battleroid/snap-share/internal/accounts"
@@ -26,37 +28,31 @@ type contentRow struct {
 
 type contentData struct {
 	base
-	Owner, Kind, Q string
-	Kinds          []map[string]any
-	Rows           []contentRow
-	Pager          pager
+	List  *listView
+	Rows  []contentRow
+	Pager pager
 }
 
-var kindOptions = []map[string]any{
-	{"value": "", "label": "all kinds"}, {"value": "file", "label": "file"}, {"value": "paste", "label": "paste"},
-	{"value": "gist", "label": "gist"}, {"value": "link", "label": "link"}, {"value": "album", "label": "album"},
-}
+var oldContentParams = []oldParam{{"owner", oldKey("owner", ":")}, {"kind", oldKey("kind", ":")}}
 
 func (a *Admin) contentPage(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	d := contentData{base: a.base(r, "/admin/content"), Owner: q.Get("owner"), Kind: q.Get("kind"), Q: q.Get("q"), Kinds: kindOptions}
-	f := items.ListFilter{Owner: d.Owner, Query: d.Q, Limit: perPage}
-	switch items.Kind(d.Kind) {
-	case items.KindFile, items.KindPaste, items.KindGist, items.KindLink, items.KindAlbum:
-		f.Kind = items.Kind(d.Kind)
-	default:
-		d.Kind = ""
-	}
+	l := newList(r, "/admin/content", items.AdminList, "", oldContentParams, map[string][]string{"owner": a.usernames(r.Context())})
+	d := contentData{base: a.base(r, "/admin/content"), List: l}
 	page, offset := pageOf(r)
-	f.Offset = offset
-	list, total, err := a.d.Items.ListAll(r.Context(), f)
+	list, total, err := a.d.Items.ListAll(r.Context(), items.ListFilter{Query: l.query, Order: l.Order, Limit: perPage, Offset: offset})
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
+	if len(list) == 0 && total > 0 {
+		// Past the end, such as after deleting everything on the last page.
+		to := newPager("/admin/content", l.values(), page, total, 0)
+		redirect(w, r, to.Href+strconv.Itoa(to.Pages)+done(r))
+		return
+	}
 	for _, it := range list {
 		row := contentRow{
-			ID: it.ID, Owner: dash(it.OwnerName), Name: it.Name(), URL: a.d.Items.PublicURL(it.Slug), Kind: string(it.Kind),
+			ID: it.ID, Owner: dash(it.OwnerName), Name: it.Name(), URL: a.d.Items.PublicURL(it.Slug), Kind: items.TypeOf(it.Item),
 			Size: web.HumanBytes(it.Size), Visibility: string(it.Visibility), CreatedAt: it.CreatedAt,
 			ExpiresAt: it.ExpiresAt, Views: it.Views, Password: it.PasswordHash != "", Icon: albums.Icon(it.Item),
 		}
@@ -70,7 +66,7 @@ func (a *Admin) contentPage(w http.ResponseWriter, r *http.Request) {
 		}
 		d.Rows = append(d.Rows, row)
 	}
-	d.Pager = newPager("/admin/content", q, page, total, len(list))
+	d.Pager = newPager("/admin/content", l.values(), page, total, len(list))
 	a.page(w, r, http.StatusOK, "admin/content", "Content", d)
 }
 
@@ -83,7 +79,7 @@ func (a *Admin) deleteItem(w http.ResponseWriter, r *http.Request) {
 		a.d.Errors.NotFound(w, r)
 		return
 	}
-	it, err := a.d.Items.Get(ctx, id)
+	err := a.moderate(ctx, r, id)
 	if errors.Is(err, items.ErrNotFound) {
 		a.d.Errors.NotFound(w, r)
 		return
@@ -92,16 +88,52 @@ func (a *Admin) deleteItem(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	redirect(w, r, back(r, "/admin/content", "item_deleted"))
+}
+
+// moderate deletes one item and audits it.
+func (a *Admin) moderate(ctx context.Context, r *http.Request, id int64) error {
+	it, err := a.d.Items.Get(ctx, id)
+	if err != nil {
+		return err
+	}
 	if err := a.d.Items.Delete(ctx, id); err != nil && !errors.Is(err, items.ErrNotFound) {
-		a.fail(w, r, err)
-		return
+		return err
 	}
 	e := accounts.Actor(r)
 	e.Action, e.Target = "moderation.delete", fmt.Sprintf("item:%d", id)
 	e.Details = map[string]any{"owner_id": it.OwnerID, "slug": it.Slug, "kind": it.Kind, "size": it.Size}
-	if err := a.d.Accounts.Store().Audit(ctx, e); err != nil {
-		a.fail(w, r, err)
+	return a.d.Accounts.Store().Audit(ctx, e)
+}
+
+// deleteItems handles POST /admin/content/delete: the rows checked on one
+// page (id, repeated), each deleted and audited like deleteItem. Items that
+// are already gone are skipped. Only the confirmation dialog's button sends
+// confirm=1.
+func (a *Admin) deleteItems(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		a.d.Errors.Error(w, r, http.StatusBadRequest, "That form could not be read.")
 		return
 	}
-	redirect(w, r, back(r, "/admin/content", "item_deleted"))
+	raw := r.PostForm["id"]
+	if len(raw) == 0 || len(raw) > perPage || r.PostFormValue("confirm") != "1" {
+		a.d.Errors.Error(w, r, http.StatusUnprocessableEntity, "Pick the items to delete, then confirm in the dialog.")
+		return
+	}
+	ids := make([]int64, 0, len(raw))
+	for _, s := range raw {
+		id, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || id <= 0 {
+			a.d.Errors.Error(w, r, http.StatusUnprocessableEntity, "That is not an item id.")
+			return
+		}
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
+		if err := a.moderate(r.Context(), r, id); err != nil && !errors.Is(err, items.ErrNotFound) {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	redirect(w, r, back(r, "/admin/content", "items_deleted"))
 }

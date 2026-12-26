@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -171,66 +170,54 @@ func detailPairs(details string) dtPairs {
 	return out
 }
 
-const dateLayout = "2006-01-02"
-
-// auditFilter reads action, actor, from and to (YYYY-MM-DD, both inclusive)
-// from q. It returns a message for a bad date.
-func auditFilter(q url.Values) (accounts.AuditFilter, string) {
-	f := accounts.AuditFilter{Action: strings.TrimSpace(q.Get("action")), Actor: strings.TrimSpace(q.Get("actor"))}
-	if v := strings.TrimSpace(q.Get("from")); v != "" {
-		t, err := time.Parse(dateLayout, v)
-		if err != nil {
-			return f, "Dates look like 2026-11-22."
+// actionGroups lists the actions with each group ("user.*") before its first one.
+func actionGroups(actions []string) []string {
+	var out []string
+	last := ""
+	for _, act := range actions {
+		if group, _, ok := strings.Cut(act, "."); ok && group != last {
+			last = group
+			out = append(out, group+".*")
 		}
-		f.From = t
+		out = append(out, act)
 	}
-	if v := strings.TrimSpace(q.Get("to")); v != "" {
-		t, err := time.Parse(dateLayout, v)
-		if err != nil {
-			return f, "Dates look like 2026-11-22."
-		}
-		f.To = t.AddDate(0, 0, 1)
-	}
-	return f, ""
+	return out
 }
 
 type auditData struct {
 	base
-	Action, Actor, From, To string
-	Actions                 []map[string]any
-	Rows                    []auditRow
-	Table                   dtTable
-	Pager                   pager
+	List  *listView
+	Rows  []auditRow
+	Table string // the dtTable as JSON; "" without rows
+	Pager pager
 }
 
 func (a *Admin) auditPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	q := r.URL.Query()
-	d := auditData{base: a.base(r, "/admin/audit"), Action: q.Get("action"), Actor: q.Get("actor"), From: q.Get("from"), To: q.Get("to")}
-	f, msg := auditFilter(q)
-	status := http.StatusOK
-	if msg != "" {
-		d.Error, status = msg, http.StatusBadRequest
-		f = accounts.AuditFilter{}
-	}
-	page, offset := pageOf(r)
-	f.Limit, f.Offset = perPage, offset
-	list, total, err := a.d.Accounts.Store().ListAudit(ctx, f)
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
 	actions, err := a.d.Accounts.Store().AuditActions(ctx)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	d.Actions = []map[string]any{{"value": "", "label": "all actions"}}
-	for _, act := range actions {
-		d.Actions = append(d.Actions, map[string]any{"value": act, "label": act})
+	l := newList(r, "/admin/audit", accounts.AuditList, "", oldAuditParams, map[string][]string{
+		"action": actionGroups(actions), "actor": a.usernames(ctx, "cli", "none"),
+	})
+	d := auditData{base: a.base(r, "/admin/audit"), List: l}
+	page, offset := pageOf(r)
+	list, total, err := a.d.Accounts.Store().ListAudit(ctx, accounts.AuditFilter{Query: l.query, Order: l.Order, Limit: perPage, Offset: offset})
+	if err != nil {
+		a.fail(w, r, err)
+		return
 	}
 	d.Rows = auditRows(list)
-	d.Table = auditTable(d.Rows, list)
-	d.Pager = newPager("/admin/audit", q, page, total, len(list))
-	a.page(w, r, status, "admin/audit", "Audit log", d)
+	if len(d.Rows) > 0 {
+		b, err := json.Marshal(auditTable(d.Rows, list))
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		d.Table = string(b)
+	}
+	d.Pager = newPager("/admin/audit", l.values(), page, total, len(list))
+	a.page(w, r, http.StatusOK, "admin/audit", "Audit log", d)
 }

@@ -10,15 +10,45 @@ import (
 	"time"
 
 	"github.com/Battleroid/snap-share/internal/db"
+	"github.com/Battleroid/snap-share/internal/listquery"
 )
 
 // ListFilter selects items across owners. Zero fields match everything.
 type ListFilter struct {
-	Owner  string // owner username
-	Kind   Kind
-	Query  string // substring of the title, filename, slug or link target
+	Query  listquery.Query // parsed by AdminList
+	Order  listquery.Order
 	Limit  int
 	Offset int
+}
+
+const ownerSQL = `(SELECT username FROM users WHERE users.id = items.owner_id)`
+
+// AdminList is what the admin content list filters and sorts by. Its kinds
+// are the dashboard's types (Types), and "file" for every uploaded file.
+var AdminList = &listquery.Schema{
+	Keys: []listquery.Key{
+		{Name: "owner", Desc: "username", Expr: ownerSQL},
+		{Name: "kind", Desc: "image, video, paste, album…", Type: listquery.Enum, Expr: typeSQL,
+			Values: []string{"image", "video", "audio", "text", "other", "file", "paste", "gist", "link", "album"},
+			Cond:   map[string]string{"file": "kind = 'file'"}},
+		{Name: "visibility", Desc: "unlisted, private, password", Type: listquery.Enum, Expr: "visibility",
+			Values: []string{string(Unlisted), string(Private), "password"}, Cond: map[string]string{"password": "password_hash IS NOT NULL"}},
+		{Name: "size", Desc: "like 100mb", Type: listquery.Size, Expr: "size"},
+		{Name: "views", Desc: "a number", Type: listquery.Number, Expr: "views"},
+		{Name: "created", Desc: "a UTC day, 2026-11-22", Type: listquery.Date, Expr: "created_at"},
+	},
+	Text: []string{"title", "filename", "slug", "target_url"},
+	Sorts: []listquery.Sort{
+		{Key: "created", Expr: "created_at", DescFirst: true, Asc: "oldest first", Desc: "newest first"},
+		{Key: "name", Expr: nameSQL + " COLLATE NOCASE", Asc: "name A–Z", Desc: "name Z–A"},
+		{Key: "owner", Expr: ownerSQL + " COLLATE NOCASE", Asc: "owner A–Z", Desc: "owner Z–A"},
+		{Key: "kind", Expr: typeSQL, Asc: "kind A–Z", Desc: "kind Z–A"},
+		{Key: "size", Expr: "size", DescFirst: true, Asc: "smallest first", Desc: "largest first"},
+		{Key: "views", Expr: "views", DescFirst: true, Asc: "fewest views", Desc: "most views"},
+		{Key: "expires", Expr: "expires_at", Nullable: true, Asc: "expires first", Desc: "expires last"},
+	},
+	Default: "-created",
+	Tie:     "id DESC",
 }
 
 // OwnedItem is an item with its owner's username.
@@ -35,33 +65,15 @@ type withExtra struct {
 
 func (w withExtra) Scan(dest ...any) error { return w.sc.Scan(append(dest, w.extra...)...) }
 
-var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-
-// ListAll returns items of every owner, newest first, and the number matching.
+// ListAll returns items of every owner, newest first unless f orders them, and the number matching.
 func (s *Service) ListAll(ctx context.Context, f ListFilter) ([]OwnedItem, int, error) {
-	var conds []string
-	var args []any
-	if f.Owner != "" {
-		conds, args = append(conds, `owner_id = (SELECT id FROM users WHERE username = ?)`), append(args, f.Owner)
-	}
-	if f.Kind != "" {
-		conds, args = append(conds, `kind = ?`), append(args, string(f.Kind))
-	}
-	if q := strings.TrimSpace(f.Query); q != "" {
-		p := "%" + likeEscaper.Replace(q) + "%"
-		conds = append(conds, `(title LIKE ? ESCAPE '\' OR filename LIKE ? ESCAPE '\' OR slug LIKE ? ESCAPE '\' OR coalesce(target_url, '') LIKE ? ESCAPE '\')`)
-		args = append(args, p, p, p, p)
-	}
-	where := "1"
-	if len(conds) > 0 {
-		where = strings.Join(conds, " AND ")
-	}
+	where, args := f.Query.Where(time.Now())
 	var total int
-	if err := s.d.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM items WHERE `+where, args...).Scan(&total); err != nil { // #nosec G202 -- conditions are constants from this function
+	if err := s.d.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM items WHERE `+where, args...).Scan(&total); err != nil { // #nosec G202 -- where is built from AdminList's constants
 		return nil, 0, err
 	}
-	out, err := queryAll(ctx, s.d.DB.R, `SELECT `+itemCols+`, coalesce((SELECT username FROM users WHERE users.id = items.owner_id), '')
-		FROM items WHERE `+where+` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, // #nosec G202 -- conditions are constants from this function
+	out, err := queryAll(ctx, s.d.DB.R, `SELECT `+itemCols+`, coalesce(`+ownerSQL+`, '')
+		FROM items WHERE `+where+f.Order.OrderBy(AdminList)+` LIMIT ? OFFSET ?`, // #nosec G202 -- where and the order are built from AdminList's constants
 		func(rows *sql.Rows) (OwnedItem, error) {
 			var o OwnedItem
 			var err error

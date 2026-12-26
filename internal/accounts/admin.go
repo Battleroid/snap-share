@@ -9,11 +9,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Battleroid/snap-share/internal/auth"
 	"github.com/Battleroid/snap-share/internal/db"
+	"github.com/Battleroid/snap-share/internal/listquery"
 )
 
 // ErrLastAdmin means the change would leave the site without an active admin.
@@ -32,9 +32,30 @@ type UserRow struct {
 
 // UserFilter selects users for ListUsers.
 type UserFilter struct {
-	Query  string // substring of the username or email; "" for all
+	Query  listquery.Query // parsed by UserList
+	Order  listquery.Order
 	Limit  int
 	Offset int
+}
+
+// UserList is what the admin users list filters and sorts by.
+var UserList = &listquery.Schema{
+	Keys: []listquery.Key{
+		{Name: "role", Desc: "user, admin", Type: listquery.Enum, Values: []string{"user", "admin"}, Expr: "u.role"},
+		{Name: "status", Desc: "active, disabled", Type: listquery.Enum, Values: []string{StatusActive, StatusDisabled}, Expr: "u.status"},
+		{Name: "signin", Desc: "last sign-in: a date, or never", Type: listquery.Date, Values: []string{"never"}, Expr: "u.last_login_at",
+			Cond: map[string]string{"never": "u.last_login_at IS NULL"}},
+		{Name: "storage", Desc: "used, like 100mb", Type: listquery.Size, Expr: "u.used_bytes"},
+	},
+	Text: []string{"u.username", "u.email"},
+	Sorts: []listquery.Sort{
+		{Key: "user", Expr: "u.username", Asc: "name A–Z", Desc: "name Z–A"},
+		{Key: "items", Expr: "(SELECT count(*) FROM items it WHERE it.owner_id = u.id)", DescFirst: true, Asc: "fewest items", Desc: "most items"},
+		{Key: "storage", Expr: "u.used_bytes", DescFirst: true, Asc: "least storage", Desc: "most storage"},
+		{Key: "signin", Expr: "u.last_login_at", Nullable: true, DescFirst: true, Asc: "oldest sign-in", Desc: "latest sign-in"},
+	},
+	Default: "user",
+	Tie:     "u.id",
 }
 
 const userRowCols = `u.id, u.username, u.email, u.email_verified_at, u.password_hash, u.role, u.status, u.created_at, u.last_login_at,
@@ -72,24 +93,16 @@ func scanUserRow(row scanner) (*UserRow, error) {
 	return &r, nil
 }
 
-var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-
-// likePattern returns a LIKE ... ESCAPE '\' pattern matching s anywhere.
-func likePattern(s string) string { return "%" + likeEscaper.Replace(s) + "%" }
-
-// ListUsers returns a page of users by username, and the number matching.
+// ListUsers returns a page of users in f's order (by username unless it
+// says otherwise), and the number matching.
 func (s *Store) ListUsers(ctx context.Context, f UserFilter) ([]UserRow, int, error) {
-	where, args := `1`, []any{}
-	if q := strings.TrimSpace(f.Query); q != "" {
-		where = `(u.username LIKE ? ESCAPE '\' OR u.email LIKE ? ESCAPE '\')`
-		args = append(args, likePattern(q), likePattern(q))
-	}
+	where, args := f.Query.Where(s.now())
 	var total int
-	if err := s.db.R.QueryRowContext(ctx, `SELECT count(*) FROM users u WHERE `+where, args...).Scan(&total); err != nil { // #nosec G202 -- where is a constant from this function
+	if err := s.db.R.QueryRowContext(ctx, `SELECT count(*) FROM users u WHERE `+where, args...).Scan(&total); err != nil { // #nosec G202 -- where is built from UserList's constants
 		return nil, 0, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT `+userRowCols+` FROM users u WHERE `+where+ // #nosec G202 -- where is a constant from this function
-		` ORDER BY u.username LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT `+userRowCols+` FROM users u WHERE `+where+ // #nosec G202 -- where and the order are built from UserList's constants
+		f.Order.OrderBy(UserList)+` LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -103,6 +116,28 @@ func (s *Store) ListUsers(ctx context.Context, f UserFilter) ([]UserRow, int, er
 		out = append(out, *r)
 	}
 	return out, total, rows.Err()
+}
+
+// Usernames returns up to limit usernames, for suggestions.
+func (s *Store) Usernames(ctx context.Context, limit int) ([]string, error) {
+	return s.strings(ctx, `SELECT username FROM users ORDER BY username LIMIT ?`, limit)
+}
+
+func (s *Store) strings(ctx context.Context, q string, args ...any) ([]string, error) {
+	rows, err := s.db.R.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }
 
 // UserRow returns one user with limits and usage.
@@ -284,45 +319,46 @@ type AuditRecord struct {
 
 // AuditFilter selects audit entries. Zero fields match everything.
 type AuditFilter struct {
-	Action string // exact action, or a prefix ending in "." (e.g. "user.")
-	Actor  string // actor username
-	From   time.Time
-	To     time.Time // exclusive
+	Query  listquery.Query // parsed by AuditList
+	Order  listquery.Order
 	Limit  int
 	Offset int
 }
 
-// ListAudit returns audit entries, newest first, and the number matching.
+// AuditList is what the audit log filters and sorts by. The admin CLI's
+// entries have no actor and say so in their details.
+var AuditList = &listquery.Schema{
+	Keys: []listquery.Key{
+		{Name: "action", Desc: "like user.* or auth.login", Expr: "a.action"},
+		{Name: "actor", Desc: "username, cli or none", Expr: "u.username", Cond: map[string]string{
+			"cli":  `a.actor_user_id IS NULL AND a.details LIKE '%"via":"cli"%'`,
+			"none": `a.actor_user_id IS NULL AND a.details NOT LIKE '%"via":"cli"%'`,
+		}},
+		{Name: "ip", Desc: "address, like 10.0.*", Expr: "a.ip"},
+		{Name: "target", Desc: "like user:7 or item:*", Expr: "a.target"},
+		{Name: "date", Desc: "a UTC day, 2026-11-22", Type: listquery.Date, Expr: "a.at"},
+	},
+	Text: []string{"a.action", "a.target", "a.details"},
+	Sorts: []listquery.Sort{
+		{Key: "date", Expr: "a.at", DescFirst: true, Asc: "oldest first", Desc: "newest first"},
+		{Key: "action", Expr: "a.action", Asc: "action A–Z", Desc: "action Z–A"},
+		{Key: "actor", Expr: "u.username", Nullable: true, Asc: "actor A–Z", Desc: "actor Z–A"},
+		{Key: "ip", Expr: "a.ip", Nullable: true, Asc: "IP up", Desc: "IP down"},
+	},
+	Default: "-date",
+	Tie:     "a.id DESC",
+}
+
+// ListAudit returns audit entries, newest first unless f orders them, and the number matching.
 func (s *Store) ListAudit(ctx context.Context, f AuditFilter) ([]AuditRecord, int, error) {
-	var conds []string
-	var args []any
-	if a := strings.TrimSpace(f.Action); a != "" {
-		if strings.HasSuffix(a, ".") {
-			conds, args = append(conds, `a.action LIKE ? ESCAPE '\'`), append(args, likeEscaper.Replace(a)+"%")
-		} else {
-			conds, args = append(conds, `a.action = ?`), append(args, a)
-		}
-	}
-	if n := strings.TrimSpace(f.Actor); n != "" {
-		conds, args = append(conds, `u.username = ?`), append(args, n)
-	}
-	if !f.From.IsZero() {
-		conds, args = append(conds, `a.at >= ?`), append(args, db.Millis(f.From))
-	}
-	if !f.To.IsZero() {
-		conds, args = append(conds, `a.at < ?`), append(args, db.Millis(f.To))
-	}
-	where := "1"
-	if len(conds) > 0 {
-		where = strings.Join(conds, " AND ")
-	}
+	where, args := f.Query.Where(s.now())
 	from := ` FROM audit_log a LEFT JOIN users u ON u.id = a.actor_user_id WHERE ` + where
 	var total int
-	if err := s.db.R.QueryRowContext(ctx, `SELECT count(*)`+from, args...).Scan(&total); err != nil { // #nosec G202 -- conditions are constants from this function
+	if err := s.db.R.QueryRowContext(ctx, `SELECT count(*)`+from, args...).Scan(&total); err != nil { // #nosec G202 -- where is built from AuditList's constants
 		return nil, 0, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT a.id, a.at, a.actor_user_id, a.actor_key_id, coalesce(u.username, ''), a.ip, a.action, a.target, a.details`+ // #nosec G202 -- conditions are constants from this function
-		from+` ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT a.id, a.at, a.actor_user_id, a.actor_key_id, coalesce(u.username, ''), a.ip, a.action, a.target, a.details`+ // #nosec G202 -- where and the order are built from AuditList's constants
+		from+f.Order.OrderBy(AuditList)+` LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -346,18 +382,5 @@ func (s *Store) ListAudit(ctx context.Context, f AuditFilter) ([]AuditRecord, in
 
 // AuditActions lists the distinct actions in the audit log.
 func (s *Store) AuditActions(ctx context.Context) ([]string, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT DISTINCT action FROM audit_log ORDER BY action`)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var a string
-		if err := rows.Scan(&a); err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
+	return s.strings(ctx, `SELECT DISTINCT action FROM audit_log ORDER BY action`)
 }

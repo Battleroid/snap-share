@@ -12,6 +12,7 @@ import (
 
 	"github.com/Battleroid/snap-share/internal/accounts"
 	"github.com/Battleroid/snap-share/internal/auth"
+	"github.com/Battleroid/snap-share/internal/listquery"
 	"github.com/Battleroid/snap-share/internal/mail"
 	"github.com/Battleroid/snap-share/internal/web"
 )
@@ -89,6 +90,21 @@ func (a *Admin) userJSON(r *http.Request, id int64) (userJSON, error) {
 	return toJSON(u, ic[id], sc[id]), nil
 }
 
+// apiList reads a list's filter and order (see newList). A script gets a
+// 400 for what the pages would ignore with a notice.
+func apiList(r *http.Request, s *listquery.Schema, old []oldParam) (listquery.Query, listquery.Order, error) {
+	q := r.URL.Query()
+	query := s.Parse(filterText(q, "", old))
+	if len(query.Problems) > 0 {
+		return query, listquery.Order{}, web.Errorf(http.StatusBadRequest, "%s", query.Problems[0])
+	}
+	order, ok := s.ParseSort(sortParam(q))
+	if !ok {
+		return query, order, web.Errorf(http.StatusBadRequest, "This list can't be sorted by that.")
+	}
+	return query, order, nil
+}
+
 // limitOffset reads ?limit (1–200, default 50) and ?offset.
 func limitOffset(r *http.Request) (int, int, error) {
 	limit, offset := perPage, 0
@@ -116,7 +132,12 @@ func (a *Admin) apiUsers(w http.ResponseWriter, r *http.Request) {
 		a.apiError(w, r, err)
 		return
 	}
-	list, total, err := a.d.Accounts.Store().ListUsers(r.Context(), accounts.UserFilter{Query: r.URL.Query().Get("q"), Limit: limit, Offset: offset})
+	query, order, err := apiList(r, accounts.UserList, nil)
+	if err != nil {
+		a.apiError(w, r, err)
+		return
+	}
+	list, total, err := a.d.Accounts.Store().ListUsers(r.Context(), accounts.UserFilter{Query: query, Order: order, Limit: limit, Offset: offset})
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -398,13 +419,12 @@ func (a *Admin) apiAudit(w http.ResponseWriter, r *http.Request) {
 		a.apiError(w, r, err)
 		return
 	}
-	f, msg := auditFilter(r.URL.Query())
-	if msg != "" {
-		a.apiError(w, r, web.Errorf(http.StatusBadRequest, "%s", msg))
+	query, order, err := apiList(r, accounts.AuditList, oldAuditParams)
+	if err != nil {
+		a.apiError(w, r, err)
 		return
 	}
-	f.Limit, f.Offset = limit, offset
-	list, total, err := a.d.Accounts.Store().ListAudit(r.Context(), f)
+	list, total, err := a.d.Accounts.Store().ListAudit(r.Context(), accounts.AuditFilter{Query: query, Order: order, Limit: limit, Offset: offset})
 	if err != nil {
 		a.fail(w, r, err)
 		return

@@ -130,9 +130,9 @@ test("a labelled invite: copy its link again, revoke it, remove it", async () =>
   await expect(page.locator(".pb-toast", { hasText: "Invite revoked." })).toBeVisible();
   await expect(page.locator("tr", { hasText: label })).toHaveCount(0);
 
-  // Finished invites are under all, where they can be removed.
-  await page.locator(".pb-seg label").filter({ hasText: /^all$/ }).click();
-  await expect(page).toHaveURL(/show=all/);
+  // Without the state:active filter the finished invites show, and can be removed.
+  await page.getByRole("button", { name: "Remove state:active" }).click();
+  await expect(page).toHaveURL(/[?&]q=(&|$)/);
   const done = page.locator("tr", { hasText: label });
   await expect(done).toContainText("revoked");
   await done.getByRole("button", { name: `Actions for ${label}` }).click();
@@ -140,7 +140,7 @@ test("a labelled invite: copy its link again, revoke it, remove it", async () =>
   const remove = page.getByRole("dialog", { name: "Remove this invite?" });
   await remove.getByRole("button", { name: "Remove invite" }).click();
   await expect(page.locator(".pb-toast", { hasText: "Invite removed." })).toBeVisible();
-  await expect(page).toHaveURL(/show=all/);
+  await expect(page).toHaveURL(/[?&]q=(&|$)/);
   await expect(page.locator("tr", { hasText: label })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

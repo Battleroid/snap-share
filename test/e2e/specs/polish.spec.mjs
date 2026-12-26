@@ -96,7 +96,7 @@ test("a new API key is upload-only by default, with Upload only and Full access 
   await expect(box("items:write")).toBeChecked();
 });
 
-test("audit: no sideways scroll at 1120 and 1280, and the filters apply on change", async ({ browser }) => {
+test("audit: no sideways scroll at 1120 and 1280, and the Columns menu shows what is hidden", async ({ browser }) => {
   const page = await signedIn(browser, { width: 1120, height: 900 });
   await page.goto("/admin/audit");
   await expect(page.locator(".app-audit .pb-table tbody tr").first()).toBeVisible();
@@ -116,11 +116,8 @@ test("audit: no sideways scroll at 1120 and 1280, and the filters apply on chang
   await expect(page.locator('.app-audit th[data-k="ip"]')).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Choosing an action filters at once; the Filter button is for use without script.
-  await expect(page.getByRole("button", { name: "Filter" })).toBeHidden();
-  const action = await page.locator('select[name="action"] option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean).at(-1));
-  await page.locator('select[name="action"]').selectOption(action);
-  await expect(page).toHaveURL(new RegExp(`action=${encodeURIComponent(action).replace(/\./g, "\\.")}`));
+  // Filtering is in admin-lists.spec.mjs; the Filter button is for use without script.
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeHidden();
 });
 
 test("a ShareX download says which key it made", async ({ browser }) => {
