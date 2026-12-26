@@ -174,6 +174,7 @@ type item struct {
 	Slug        string     `json:"slug"`
 	URL         string     `json:"url"`
 	Name        string     `json:"name"`
+	Title       string     `json:"title"`
 	Size        int64      `json:"size"`
 	Visibility  string     `json:"visibility"`
 	ExpiresAt   *time.Time `json:"expires_at"`

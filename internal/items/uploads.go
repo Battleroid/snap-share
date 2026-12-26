@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Battleroid/snap-share/internal/auth"
 	"github.com/Battleroid/snap-share/internal/blob"
 	"github.com/Battleroid/snap-share/internal/blob/local"
 	"github.com/Battleroid/snap-share/internal/db"
@@ -707,32 +708,45 @@ func (s *Service) uploadPutRaw(w http.ResponseWriter, r *http.Request) error {
 	if err := s.allowCreate(w, r, p); err != nil {
 		return err
 	}
+	it, tok, err := s.receive(w, r, p, func() (resolved, error) {
+		prefs, err := LoadPrefs(r.Context(), s.d.DB, p.UserID)
+		if err != nil {
+			return resolved{}, err
+		}
+		return s.resolve(r.Context(), p.UserID, prefs, queryOptions(r), KindFile)
+	})
+	if err != nil {
+		return err
+	}
+	s.respondCreated(w, r, it, tok)
+	return nil
+}
+
+// receive stores the request's body as a file of p's named {filename}, with
+// the options options returns. The request's context carries p.
+func (s *Service) receive(w http.ResponseWriter, r *http.Request, p *auth.Principal, options func() (resolved, error)) (*Item, string, error) {
 	ctx := r.Context()
 	name := SanitizeFilename(r.PathValue("filename"))
 	if name == "" {
 		name = "file"
 	}
 	if s.blockedName(name) {
-		return errBlocked
+		return nil, "", errBlocked
 	}
 	lim, want, exact, err := s.streamLimits(ctx, p.UserID, r.ContentLength, 0)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	if err := s.d.Blobs.CheckFree(want); err != nil {
-		return err
+		return nil, "", err
 	}
-	prefs, err := LoadPrefs(ctx, s.d.DB, p.UserID)
+	opts, err := options()
 	if err != nil {
-		return err
-	}
-	opts, err := s.resolve(ctx, p.UserID, prefs, queryOptions(r), KindFile)
-	if err != nil {
-		return err
+		return nil, "", err
 	}
 	upID, granted, err := s.beginStream(ctx, p.UserID, want, exact)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	done := false
 	defer func() {
@@ -746,18 +760,13 @@ func (s *Service) uploadPutRaw(w http.ResponseWriter, r *http.Request) error {
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
 			if granted < lim.maxUpload {
-				return errQuota
+				return nil, "", errQuota
 			}
-			return tooLarge(lim.maxUpload)
+			return nil, "", tooLarge(lim.maxUpload)
 		}
-		return err
+		return nil, "", err
 	}
 	file.filename = name
-	done = true
-	it, tok, err := s.finishFile(ctx, p.UserID, upID, granted, file, opts)
-	if err != nil {
-		return err
-	}
-	s.respondCreated(w, r, it, tok)
-	return nil
+	done = true // finishFile settles or releases the reservation
+	return s.finishFile(ctx, p.UserID, upID, granted, file, opts)
 }

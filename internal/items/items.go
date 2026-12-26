@@ -363,9 +363,14 @@ func (s *Service) Register(r *web.Router) {
 	r.HandleFunc("POST /api/v1/pastes", s.handle(s.createPaste), write, web.LargeBody())
 	r.HandleFunc("POST /api/v1/gists", s.handle(s.createGist), write, web.LargeBody())
 	r.HandleFunc("POST /api/v1/links", s.handle(s.createLink), write)
+	// One-time upload links; the token in the path is the credential.
+	r.HandleFunc("POST /api/v1/upload-links", s.handle(s.createUploadLink), write)
+	r.HandleFunc("PUT /api/v1/upload-links/{token}/{filename}", s.handle(s.uploadByLink), web.Public(), web.Redact(), web.LargeBody())
 
 	r.HandleFunc("GET /api/v1/items", s.handle(s.apiList), read)
 	r.HandleFunc("GET /api/v1/items/{id}", s.handle(s.apiGet), read)
+	r.HandleFunc("GET /api/v1/items/{id}/content", s.handle(s.apiContent), read)
+	r.HandleFunc("PUT /api/v1/items/{id}/content", s.handle(s.apiSetContent), write, web.LargeBody())
 	r.HandleFunc("PATCH /api/v1/items/{id}", s.handle(s.apiPatch), write)
 	r.HandleFunc("DELETE /api/v1/items/{id}", s.handle(s.apiDelete), web.Scope(auth.ScopeItemsDelete))
 

@@ -343,7 +343,7 @@ func (s *Service) respondCreated(w http.ResponseWriter, r *http.Request, it *Ite
 	if s.d.OnCreate != nil {
 		s.d.OnCreate(ctx, it)
 		if fresh, err := s.Get(ctx, it.ID); err == nil {
-			fresh.Files = it.Files // a gist's files never change
+			fresh.Files = it.Files // a new gist's, just stored
 			it = fresh
 		}
 	}

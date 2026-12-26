@@ -21,12 +21,13 @@ func init() {
 }
 
 type upOptions struct {
-	expire, passwordFile, naming, slug string
-	private                            bool
+	expire, passwordFile, naming, slug, album string
+	private                                   bool
 }
 
 // runUp: sp up <files…> [--expire 7d] [--private] [--password-file f]
-// [--name random|words|original] [--slug name]. Prints one URL per file.
+// [--name random|words|original] [--slug name] [--album title]. Prints one URL
+// per file, or with --album the album's alone.
 func runUp(ctx context.Context, args []string) error {
 	e := envFrom(ctx)
 	fs := flag.NewFlagSet("up", flag.ContinueOnError)
@@ -37,6 +38,7 @@ func runUp(ctx context.Context, args []string) error {
 	fs.StringVar(&o.passwordFile, "password-file", "", "read a password visitors must enter from this file")
 	fs.StringVar(&o.naming, "name", "", "naming: random, words or original")
 	fs.StringVar(&o.slug, "slug", "", "a custom name (one file only)")
+	fs.StringVar(&o.album, "album", "", "put the files in this album (title, link or name) and print its link; a new title makes the album")
 	fs.Usage = func() {
 		fprintf(e.stderr, "%s\n", "usage: sp up [flags] <files…>")
 		fs.PrintDefaults()
@@ -60,18 +62,41 @@ func runUp(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	var al *album
+	if strings.TrimSpace(o.album) != "" {
+		// Before the uploads, so a key that can't use albums fails first.
+		if al, err = c.albumFor(ctx, o.album, fields); err != nil {
+			return err
+		}
+	}
 	failed := 0
+	var ids []int64
 	for _, path := range files {
 		it, err := c.upload(ctx, path, fields)
 		if err != nil {
 			if ctx.Err() != nil {
-				return ctx.Err()
+				break
 			}
 			failed++
 			fprintf(e.stderr, "sp: %s: %v\n", path, err)
 			continue
 		}
-		fprintf(e.stdout, "%s\n", it.URL)
+		if al == nil {
+			fprintf(e.stdout, "%s\n", it.URL)
+		}
+		ids = append(ids, it.ID)
+	}
+	if al != nil && len(ids) > 0 {
+		// Also after Ctrl-C: what is up joins the album.
+		actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		if err := c.addToAlbum(actx, al.ID, ids); err != nil {
+			return fmt.Errorf("the files are uploaded but not in the album: %w", err)
+		}
+		fprintf(e.stdout, "%s\n", al.URL)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if failed > 0 {
 		return fmt.Errorf("%d of %d uploads failed", failed, len(files))

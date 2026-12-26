@@ -2,9 +2,7 @@ package items
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"io"
 	"mime"
@@ -121,31 +119,12 @@ func (s *Service) createPaste(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx = context.WithoutCancel(ctx)
-	key, err := s.putBlob(ctx, src)
+	n, err := s.storePaste(ctx, src, lang, name)
 	if err != nil {
 		return err
 	}
-	lang = pickLang(lang, name)
-	md := isMarkdownLang(lang) || strings.EqualFold(strings.TrimPrefix(extOf(name), "."), "md")
-	renderKey, renderSize, used, err := s.renderText(ctx, src, lang, name, md)
-	if err != nil {
-		_ = s.d.Blobs.Delete(ctx, key)
-		return err
-	}
-	if md {
-		used = "markdown"
-	}
-	mimeType := "text/plain"
-	if md {
-		mimeType = "text/markdown"
-	}
-	sum := sha256.Sum256(src)
-	n := NewItem{
-		OwnerID: p.UserID, Kind: KindPaste, Title: opts.Title, Filename: name, MIME: mimeType, Size: int64(len(src)),
-		SHA256: hex.EncodeToString(sum[:]), BlobKey: key, RenderKey: renderKey, RenderSize: renderSize, Visibility: opts.Visibility,
-		PasswordHash: opts.PasswordHash, ExpiresAt: exp, ExpiryAction: opts.ExpiryAction, Naming: opts.Naming,
-		Meta: map[string]any{"lang": used}, SearchText: excerpt(src), CreatedByKey: opts.KeyID,
-	}
+	n.OwnerID, n.Title, n.Visibility, n.PasswordHash = p.UserID, opts.Title, opts.Visibility, opts.PasswordHash
+	n.ExpiresAt, n.ExpiryAction, n.Naming, n.CreatedByKey = exp, opts.ExpiryAction, opts.Naming, opts.KeyID
 	var it *Item
 	var tok, drop string
 	err = s.d.DB.Tx(ctx, func(tx *sql.Tx) error {
@@ -163,15 +142,10 @@ func (s *Service) createPaste(w http.ResponseWriter, r *http.Request) error {
 		return err
 	})
 	if err != nil {
-		_ = s.d.Blobs.Delete(ctx, key)
-		if renderKey != "" {
-			_ = s.d.Blobs.Delete(ctx, renderKey)
-		}
+		s.dropBlobs(ctx, n.BlobKey, n.RenderKey, drop)
 		return err
 	}
-	if drop != "" {
-		_ = s.d.Blobs.Delete(ctx, drop)
-	}
+	s.dropBlobs(ctx, drop)
 	s.respondCreated(w, r, it, tok)
 	return nil
 }

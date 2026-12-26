@@ -94,6 +94,7 @@ var (
 	errDuplicateID = web.Errorf(http.StatusBadRequest, "An item is listed twice.")
 	// Putting items in an album names them by id; a key that cannot read
 	// items could otherwise collect their links from the album page.
+	errAlbumScope   = web.Errorf(http.StatusForbidden, "Adding to an album needs the albums:write permission.")
 	errMembersScope = web.Errorf(http.StatusForbidden, "Adding items to an album needs the items:read permission.")
 )
 
@@ -212,6 +213,33 @@ func (s *Service) AddTx(ctx context.Context, tx *sql.Tx, owner, albumID int64, i
 		return 0, err
 	}
 	return s.addTx(ctx, tx, albumID, ids, 0)
+}
+
+// MayAdd reports whether p may put its items in album albumID: the checks of
+// POST /api/v1/albums/{id}/items. Add appends one item once it has passed.
+func (s *Service) MayAdd(ctx context.Context, p *auth.Principal, albumID int64) error {
+	if !p.Can(auth.ScopeAlbumsWrite) {
+		return errAlbumScope
+	}
+	if !p.Can(auth.ScopeItemsRead) {
+		return errMembersScope
+	}
+	al, err := s.Album(ctx, s.d.DB.R, p.UserID, albumID)
+	if err != nil {
+		return err
+	}
+	if !items.MayEdit(p, al) {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// Add appends owner's item to owner's album.
+func (s *Service) Add(ctx context.Context, owner, albumID, item int64) error {
+	return s.d.DB.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := s.AddTx(ctx, tx, owner, albumID, []int64{item})
+		return err
+	})
 }
 
 // addTx puts ids in the album: in front of its member before, or at the end

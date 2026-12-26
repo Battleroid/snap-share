@@ -83,6 +83,7 @@ func registerDashboard(a *App) error {
 	}
 	dash.Register(a.Router)
 	a.Dashboard = dash
+	a.Items.SetLinkHooks(items.LinkHooks{Principal: a.Keys.PrincipalFor, MayAdd: al.MayAdd, Add: al.Add}) // upload links
 	return nil
 }
 

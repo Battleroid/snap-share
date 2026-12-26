@@ -38,8 +38,8 @@ A key holds the scopes picked when it was created. A browser session holds every
 
 | Scope | Allows |
 |---|---|
-| `items:read` | `GET /items`, `GET /items/{id}`, tags (reading), `POST /items/bulk` (plus the action's scope), zip downloads |
-| `items:write` | uploads, pastes, links, `PATCH /items/{id}`, tags (changing); without `items:read`, only on items the key created (see below) |
+| `items:read` | `GET /items`, `GET /items/{id}`, `GET /items/{id}/content`, tags (reading), `POST /items/bulk` (plus the action's scope), zip downloads |
+| `items:write` | uploads, upload links, pastes, links, `PATCH /items/{id}`, `PUT /items/{id}/content`, tags (changing); without `items:read`, only on items the key created (see below) |
 | `items:delete` | `DELETE /items/{id}` |
 | `albums:read`, `albums:write` | reading and changing albums; without `albums:read`, only albums the key created. Adding items to an album also needs `items:read`. |
 | `secrets:read`, `secrets:write` | listing and creating one-time secrets |
@@ -48,7 +48,7 @@ A key holds the scopes picked when it was created. A browser session holds every
 
 A key's scopes are limited by its owner's current role: if an admin is demoted, their keys lose `admin` immediately and keep the rest.
 
-**Write without read.** A key that cannot read an item (no `items:read`, or no `albums:read` for an album) can change only the items it created itself. For any other item, `PATCH /items/{id}`, `PUT /items/{id}/tags`, `PATCH /albums/{id}` and `POST /albums/{id}/items` answer `404` as for another user's item, so the key cannot list ids, read an item back, make it unlisted, remove its password, rename it to a name it knows or give it an expiry. This is how the ShareX keys (`items:write` only) are limited to their own uploads. Album responses to such a key leave out the members (`items`).
+**Write without read.** A key that cannot read an item (no `items:read`, or no `albums:read` for an album) can change only the items it created itself. For any other item, `PATCH /items/{id}`, `PUT /items/{id}/content`, `PUT /items/{id}/tags`, `PATCH /albums/{id}` and `POST /albums/{id}/items` answer `404` as for another user's item, so the key cannot list ids, read an item back, make it unlisted, remove its password, rename it to a name it knows or give it an expiry. This is how the ShareX keys (`items:write` only) are limited to their own uploads. Album responses to such a key leave out the members (`items`).
 
 **Public pages.** On share pages, raw URLs and album pages a key counts as the owner only if it holds `items:read`; any other key is a visitor there (private items `404`, password items need the password, no signed raw URLs). `GET /` answers every key as signed out.
 
@@ -169,6 +169,24 @@ curl -H "Authorization: Bearer $KEY" -H "X-Snap-Password: hunter2" -T notes.txt 
 
 (`curl -T file URL/` appends the file name.)
 
+### Upload links: `POST /api/v1/upload-links`
+
+A URL that takes one file within 15 minutes, without credentials. Use it to let a script, a build step or an AI agent upload a file without giving it your key.
+
+```sh
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"album_id":12,"expires":"30d"}' $SNAP/api/v1/upload-links
+# {"url":"https://share.example.com/api/v1/upload-links/…/","method":"PUT","expires_at":"…","max_bytes":1000000000,"album_id":12}
+
+curl -T capture.mp4 "https://share.example.com/api/v1/upload-links/…/"
+```
+
+The body takes the [options](#options) and `album_id`, an album of yours the file joins (this needs `albums:write` and `items:read`); all are optional, and so is the body. The upload answers as any other, and the file is yours.
+
+- The link works once. A failed upload gives it back until it expires; a used link answers `410`, and an unknown or expired one `404`.
+- The key's limits apply when the link is made and again when it is used: its networks, size cap, visibility and expiry. Revoking the key or disabling the account ends its links.
+- Anyone with the link can use it, so treat it like a password.
+
 ### Resumable: `/api/v1/uploads`
 
 The browser uses this; any client can.
@@ -263,7 +281,7 @@ The response is the usual item with `kind: "gist"`, no `raw_url`, `download_url`
 ]
 ```
 
-`GET /api/v1/items` and `GET /api/v1/items/{id}` include `files` for gists too. `PATCH /api/v1/items/{id}` changes a gist like any item; its files can't be changed.
+`GET /api/v1/items` and `GET /api/v1/items/{id}` include `files` for gists too. `PATCH /api/v1/items/{id}` changes a gist like any item, and [`PUT /items/{id}/content`](#text-get-and-put-apiv1itemsidcontent) replaces its files.
 
 ## Short links: `POST /api/v1/links`
 
@@ -325,6 +343,7 @@ Any of:
 | `expiry_action` | `delete` or `private` |
 | `visibility` | `unlisted` or `private` |
 | `password` | a string of at least 8 characters sets it; `null` or `""` removes it |
+| `target_url` | short links only: where the link goes, checked as when it was created |
 | `slug` | rename; the old URL stops working, and its name stays reserved for you for the cooldown |
 | `filename` | files only: the name it downloads as. Cleaned as on upload; a blocked extension is refused (`415`). Its type stays as uploaded |
 
@@ -336,6 +355,27 @@ curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -X PATC
 Changing the password signs out everyone who unlocked the item.
 
 A key without `items:read` gets `404` for every item it did not create (see [Scopes](#scopes)).
+
+### Text: `GET` and `PUT /api/v1/items/{id}/content`
+
+Reads and replaces the text of a paste or gist. The link, title and other options stay the same. Other kinds get `400`.
+
+`GET` answers `{"content": "…", "name": "main.go", "lang": "Go"}` for a paste and `{"files": [{"name", "lang", "content"}, …]}` for a gist. You can change that and send it back with `PUT`, which answers with the item.
+
+```sh
+curl -H "Authorization: Bearer $KEY" $SNAP/api/v1/items/42/content
+
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -X PUT \
+  -d '{"content":"package main\n"}' $SNAP/api/v1/items/42/content
+
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: text/plain" -X PUT \
+  --data-binary @main.go $SNAP/api/v1/items/42/content
+```
+
+- For a paste, `name` and `lang` are optional and stay as they are when left out. A new `name` without `lang` picks the language again. As plain text, they go in the query string.
+- For a gist, `files` is the whole new list: files left out are removed.
+- The limits are those for creating one. The old text is gone; there is no history.
+- A key that forces a visibility can change only items that already have it (`403`).
 
 ### `DELETE /api/v1/items/{id}`
 
