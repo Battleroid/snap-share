@@ -36,8 +36,11 @@ const (
 	AccessTTL  = time.Hour
 	RefreshTTL = 60 * 24 * time.Hour // since the last refresh: an unused connection ends
 	// retryWindow is how long a refresh token that was just exchanged may be
-	// sent again, by an app that never got the answer.
+	// sent again: by an app that never got the answer, or by a second session
+	// that shares the sign-in (Claude Code in two terminals).
 	retryWindow = 30 * time.Second
+	// maxSessions caps the refresh tokens such retries leave in use.
+	maxSessions = 20
 )
 
 // MaxApps caps the apps one user may have connected.

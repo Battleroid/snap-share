@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -308,6 +309,33 @@ func TestToolsActAsTheKey(t *testing.T) {
 	tight.fails("upload_small_file", args{"name": "x.txt", "text": strings.Repeat("x", 11)}, "")
 }
 
+// A number is an id first, and never a guess between two albums.
+func TestAlbumByNumber(t *testing.T) {
+	e := newEnv(t)
+	a := e.connect(e.key(e.user("ann"), keys.NewKey{Scopes: oauth.Scopes()}))
+	one := a.call("create_album", args{"title": "2024"})
+	if got := a.call("get_album", args{"album": 2024}); got["id"] != one["id"] {
+		t.Errorf("by a title that is a number: %v", got["id"])
+	}
+	a.call("create_album", args{"title": fmt.Sprint(one["id"])})
+	a.fails("delete_album", args{"album": one["id"]}, "title of another")
+}
+
+// More calls than there are slots wait their turn.
+func TestParallelCalls(t *testing.T) {
+	e := newEnv(t)
+	a := e.connect(e.key(e.user("ann"), keys.NewKey{Scopes: oauth.Scopes()}))
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() {
+			if text, failed := a.try("whoami", nil); failed {
+				t.Error(text)
+			}
+		})
+	}
+	wg.Wait()
+}
+
 func TestEndpoint(t *testing.T) {
 	e := newEnv(t)
 	tok := e.key(e.user("ann"), keys.NewKey{Scopes: oauth.Scopes()})
@@ -342,6 +370,16 @@ func TestEndpoint(t *testing.T) {
 	}
 	if res, body := send("POST", "/mcp", tok); res.StatusCode != 200 || !strings.Contains(body, "create_album") {
 		t.Errorf("list: %d %s", res.StatusCode, body)
+	}
+	batch, err := http.NewRequestWithContext(e.ctx, "POST", e.s.URL+"/mcp", strings.NewReader(` [{"jsonrpc":"2.0","id":1,"method":"tools/list"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch.Header.Set("Content-Type", "application/json")
+	batch.Header.Set("Accept", "application/json, text/event-stream")
+	batch.Header.Set("Authorization", "Bearer "+tok)
+	if res, _ := e.do(batch); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("batch: %d", res.StatusCode)
 	}
 	if err := mcpserver.Enabled.Set(e.ctx, e.s.App.Settings, false); err != nil {
 		t.Fatal(err)

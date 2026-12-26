@@ -64,5 +64,6 @@ snap is an OAuth 2.1 authorization server for this one resource:
 - Apps identify themselves by the URL of their metadata document (Client ID Metadata Documents). There is no registration, and there are no client secrets. The document is fetched over https from public addresses only, without following redirects.
 - PKCE with S256 is required. The redirect address must match the app's document exactly; for apps on your computer (`http://localhost` or `http://127.0.0.1`) the port may differ.
 - Codes work once, within 2 minutes. Access tokens last 1 hour and work at `/mcp` only, never at `/api/`. Refresh tokens work once.
-- A code or refresh token that is used twice disconnects the app. A refresh token sent again within 30 seconds counts as a retry and replaces the tokens the first try got.
+- A code or refresh token that is used twice disconnects the app. A refresh token sent again within 30 seconds counts as a retry, or as a second session of the same app, and gets tokens of its own.
+- An app runs at most 4 tool calls at once; more wait. JSON-RPC batches are refused.
 - Only hashes of codes and tokens are stored. Connecting and disconnecting are in the audit log as `oauth.connect` and `oauth.disconnect`.

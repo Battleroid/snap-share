@@ -131,14 +131,20 @@ func TestStolenRefreshToken(t *testing.T) {
 	}
 	_, second := e.post("/oauth/token", renew(webApp, first["refresh_token"]))
 
-	// Right after, the old one is taken for a retry, and replaces what the
-	// first try made: only one of two holders can go on.
+	// Right after, the old one is a retry, or another terminal that shares
+	// the sign-in: both can go on. There is a limit to how many.
 	n, third := e.post("/oauth/token", renew(webApp, first["refresh_token"]))
-	if n != 200 || e.use("POST", "/mcp", third["access_token"]) != 200 || e.use("POST", "/mcp", second["access_token"]) != 401 {
+	if n != 200 || e.use("POST", "/mcp", third["access_token"]) != 200 || e.use("POST", "/mcp", second["access_token"]) != 200 {
 		t.Fatalf("retry: %d %v", n, third)
 	}
-	if n, _ := e.post("/oauth/token", renew(webApp, second["refresh_token"])); n != 400 || e.use("POST", "/mcp", third["access_token"]) != 401 {
-		t.Errorf("both holders kept going: %d", n)
+	if n, _ := e.post("/oauth/token", renew(webApp, second["refresh_token"])); n != 200 {
+		t.Errorf("the first session after a retry: %d", n)
+	}
+	for range 30 {
+		n, _ = e.post("/oauth/token", renew(webApp, first["refresh_token"]))
+	}
+	if n != 400 {
+		t.Errorf("retries without end: %d", n)
 	}
 
 	// Later, seeing it again ends the connection.
@@ -148,7 +154,7 @@ func TestStolenRefreshToken(t *testing.T) {
 	if n, _ := e.post("/oauth/token", renew(webApp, first["refresh_token"])); n != 400 || e.use("POST", "/mcp", second["access_token"]) != 401 {
 		t.Errorf("replay: %d", n)
 	}
-	if e.audited("oauth.disconnect", "refresh_reuse") != 2 {
+	if e.audited("oauth.disconnect", "refresh_reuse") != 1 {
 		t.Error("reuse is not in the audit log")
 	}
 }
@@ -191,6 +197,25 @@ func TestConnectionEndsWithTheAccount(t *testing.T) {
 	}
 	if n := e.use("POST", "/mcp", m["access_token"]); n != 401 {
 		t.Errorf("after sign out everywhere: %d", n)
+	}
+}
+
+// Taking an account back also ends a sign-in that has not finished.
+func TestPendingCodeEndsWithTheKeys(t *testing.T) {
+	e := newEnv(t)
+	u, c := e.user("ann")
+	disabled := e.code(c, webApp, webBack, "items:read")
+	e.exec(`UPDATE users SET status = 'disabled' WHERE id = ?`, u.ID)
+	if n, _ := e.post("/oauth/token", redeem(webApp, webBack, disabled)); n != 400 {
+		t.Errorf("code of a disabled account: %d", n)
+	}
+	e.exec(`UPDATE users SET status = 'active' WHERE id = ?`, u.ID)
+	code := e.code(c, webApp, webBack, "items:read")
+	req := e.s.Request(t, "POST", "/settings/security/signout-all", nil)
+	req.AddCookie(c)
+	e.send(req)
+	if n, _ := e.post("/oauth/token", redeem(webApp, webBack, code)); n != 400 {
+		t.Errorf("code after sign out everywhere: %d", n)
 	}
 }
 

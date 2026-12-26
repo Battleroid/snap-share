@@ -47,7 +47,7 @@ type tokenResponse struct {
 // when it returns false.
 func (s *Service) form(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Cache-Control", "no-store")
-	if ok, wait := s.tokens.Allow("ip:" + clientip.From(r.Context()).String()); !ok {
+	if ok, wait := s.tokens.Allow("ip:" + clientip.LimitKey(clientip.From(r.Context()))); !ok {
 		w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
 		oauthError(w, http.StatusTooManyRequests, &grantError{"temporarily_unavailable", "too many requests"})
 		return false
@@ -104,6 +104,9 @@ func (s *Service) token(w http.ResponseWriter, r *http.Request) {
 // once: a second try, or a wrong verifier, ends it and what it made.
 func (s *Service) exchange(r *http.Request) (*tokenResponse, error) {
 	ctx, f := r.Context(), r.PostForm
+	if err := s.known(ctx, `SELECT 1 FROM oauth_codes WHERE code_hash = ?`, f.Get("code")); err != nil {
+		return nil, err
+	}
 	var (
 		out     *tokenResponse
 		refused error // returned after the transaction commits what it ended
@@ -137,6 +140,16 @@ func (s *Service) exchange(r *http.Request) (*tokenResponse, error) {
 			refused = errGrant
 			return nil
 		}
+		if err := s.usable(ctx, user, 0); err != nil {
+			return err
+		}
+		var apps int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM api_keys WHERE user_id = ? AND kind = 'oauth' AND revoked_at IS NULL`, user).Scan(&apps); err != nil {
+			return err
+		}
+		if apps >= MaxApps {
+			return &grantError{"invalid_grant", "too many connected apps"}
+		}
 		var scopes []auth.Scope
 		if err := json.Unmarshal([]byte(scopeSet), &scopes); err != nil {
 			return err
@@ -164,12 +177,36 @@ func (s *Service) exchange(r *http.Request) (*tokenResponse, error) {
 	return out, nil
 }
 
-// refresh exchanges a refresh token for new tokens. Each works once. Seeing
-// an exchanged one again means two parties hold it, so the connection ends;
-// only within retryWindow is it taken for a retry, and then the tokens the
-// first try made stop working, so a thief and the app can't both go on.
+// known looks a secret up before a write transaction is opened for it, so
+// made-up ones never hold up the single writer.
+func (s *Service) known(ctx context.Context, query, secret string) error {
+	var one int
+	err := s.d.DB.R.QueryRowContext(ctx, query, hash(secret)).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errGrant
+	}
+	return err
+}
+
+// usable checks that user, through the connection key (0: none yet), may
+// still sign in.
+func (s *Service) usable(ctx context.Context, user, key int64) error {
+	_, err := s.d.Keys.PrincipalFor(ctx, user, key)
+	if errors.Is(err, auth.ErrInvalidCredentials) || errors.Is(err, auth.ErrForbiddenNetwork) {
+		return errGrant
+	}
+	return err
+}
+
+// refresh exchanges a refresh token for new tokens. Each works once: seeing
+// an exchanged one again means two parties hold it, so the connection ends.
+// Within retryWindow it is taken for a retry, or for another session of the
+// same app that refreshed at the same moment, and gets tokens of its own.
 func (s *Service) refresh(r *http.Request) (*tokenResponse, error) {
 	ctx, f := r.Context(), r.PostForm
+	if err := s.known(ctx, `SELECT 1 FROM oauth_tokens WHERE token_hash = ? AND kind = 'refresh'`, f.Get("refresh_token")); err != nil {
+		return nil, err
+	}
 	var (
 		out     *tokenResponse
 		refused error
@@ -196,10 +233,7 @@ func (s *Service) refresh(r *http.Request) (*tokenResponse, error) {
 			return errGrant
 		}
 		// A disabled account keeps no connection.
-		if _, err := s.d.Keys.PrincipalFor(ctx, user, key); err != nil {
-			if errors.Is(err, auth.ErrInvalidCredentials) || errors.Is(err, auth.ErrForbiddenNetwork) {
-				return errGrant
-			}
+		if err := s.usable(ctx, user, key); err != nil {
 			return err
 		}
 		if used.Valid {
@@ -207,11 +241,12 @@ func (s *Service) refresh(r *http.Request) (*tokenResponse, error) {
 				refused = errGrant
 				return s.endTx(ctx, tx, r, user, key, "refresh_reuse")
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE oauth_tokens SET used_at = 0 WHERE key_id = ? AND kind = 'refresh' AND used_at IS NULL`, key); err != nil {
+			var live int
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM oauth_tokens WHERE key_id = ? AND kind = 'refresh' AND used_at IS NULL`, key).Scan(&live); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_tokens WHERE key_id = ? AND kind = 'access'`, key); err != nil {
-				return err
+			if live >= maxSessions {
+				return errGrant
 			}
 		} else if _, err := tx.ExecContext(ctx, `UPDATE oauth_tokens SET used_at = ? WHERE token_hash = ?`, db.Millis(now), h); err != nil {
 			return err
@@ -284,7 +319,25 @@ func (s *Service) revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := s.d.DB.Tx(ctx, func(tx *sql.Tx) error {
+	err := s.known(ctx, `SELECT 1 FROM oauth_tokens WHERE token_hash = ?`, r.PostForm.Get("token"))
+	if errors.Is(err, errGrant) {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if err == nil {
+		err = s.revokeToken(r)
+	}
+	if err != nil {
+		s.log.ErrorContext(ctx, "oauth revoke", "err", err)
+		oauthError(w, http.StatusInternalServerError, &grantError{"server_error", "something went wrong"})
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *Service) revokeToken(r *http.Request) error {
+	ctx := r.Context()
+	return s.d.DB.Tx(ctx, func(tx *sql.Tx) error {
 		var user, key int64
 		err := tx.QueryRowContext(ctx, `SELECT k.user_id, k.id FROM oauth_tokens t JOIN api_keys k ON k.id = t.key_id
 			WHERE t.token_hash = ?`, hash(r.PostForm.Get("token"))).Scan(&user, &key)
@@ -296,10 +349,4 @@ func (s *Service) revoke(w http.ResponseWriter, r *http.Request) {
 		}
 		return s.endTx(ctx, tx, r, user, key, "app")
 	})
-	if err != nil {
-		s.log.ErrorContext(ctx, "oauth revoke", "err", err)
-		oauthError(w, http.StatusInternalServerError, &grantError{"server_error", "something went wrong"})
-		return
-	}
-	w.WriteHeader(http.StatusOK)
 }

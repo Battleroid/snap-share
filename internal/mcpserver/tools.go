@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -68,6 +69,11 @@ func add[In any](s *Service, srv *mcp.Server, name, title string, e effect, scop
 	}}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		ctx, cancel := context.WithTimeout(ctx, callTimeout)
 		defer cancel()
+		release, err := s.slot(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer release()
 		out, err := f(ctx, in)
 		if err != nil {
 			return nil, nil, err
@@ -394,16 +400,27 @@ func (s *Service) readText(ctx context.Context, in readTextIn) (object, error) {
 		res["files"] = names
 	}
 	text, _ := res["content"].(string)
-	chars := []rune(text)
-	if in.Offset < 0 || in.Offset > len(chars) {
-		return nil, fmt.Errorf("offset must be 0 to %d", len(chars))
+	total := utf8.RuneCountInString(text)
+	if in.Offset < 0 || in.Offset > total {
+		return nil, fmt.Errorf("offset must be 0 to %d", total)
 	}
-	end := min(in.Offset+readChars, len(chars))
-	res["content"] = string(chars[in.Offset:end])
-	if end < len(chars) {
-		res["next_offset"], res["total_chars"] = end, len(chars)
+	end := min(in.Offset+readChars, total)
+	res["content"] = text[runeIndex(text, in.Offset):runeIndex(text, end)]
+	if end < total {
+		res["next_offset"], res["total_chars"] = end, total
 	}
 	return res, nil
+}
+
+// runeIndex is the byte offset of the n-th character of s.
+func runeIndex(s string, n int) int {
+	for i := range s {
+		if n == 0 {
+			return i
+		}
+		n--
+	}
+	return len(s)
 }
 
 type pasteIn struct {

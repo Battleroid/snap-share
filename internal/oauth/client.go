@@ -119,7 +119,9 @@ func (s *Service) client(ctx context.Context, user int64, id string) (*client, e
 // fetchClient reads the metadata document at u. Its errors are for the log
 // and never carry what the document says.
 func (s *Service) fetchClient(ctx context.Context, u *url.URL) (*client, error) {
-	ctx, cancel := context.WithTimeout(ctx, docTimeout)
+	// The answer is cached for everyone, so a caller who goes away must not
+	// turn it into a failure.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), docTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil) // #nosec G704 -- Fetcher refuses private addresses and redirects; u is checked by clientURL
 	if err != nil {

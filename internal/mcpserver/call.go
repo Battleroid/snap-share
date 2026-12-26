@@ -126,16 +126,24 @@ func (s *Service) item(ctx context.Context, r ref) (int64, error) {
 	if slug == "" {
 		return 0, fmt.Errorf("%q is not an item id or a link to this server", v)
 	}
-	res, err := s.get(ctx, "/api/v1/items", url.Values{"q": {slug}, "limit": {"200"}})
-	if err != nil {
-		return 0, err
-	}
-	list, _ := res["items"].([]any)
-	for _, x := range list {
-		if it, ok := x.(object); ok {
-			if have, _ := it["slug"].(string); strings.EqualFold(have, slug) {
-				return idOf(it), nil
+	// A search for a name also finds texts that contain it, so the item may
+	// be on a later page.
+	const size = 200
+	for offset := 0; offset < 10*size; offset += size {
+		res, err := s.get(ctx, "/api/v1/items", url.Values{"q": {slug}, "limit": {strconv.Itoa(size)}, "offset": {strconv.Itoa(offset)}})
+		if err != nil {
+			return 0, err
+		}
+		list, _ := res["items"].([]any)
+		for _, x := range list {
+			if it, ok := x.(object); ok {
+				if have, _ := it["slug"].(string); strings.EqualFold(have, slug) {
+					return idOf(it), nil
+				}
 			}
+		}
+		if len(list) < size {
+			break
 		}
 	}
 	return 0, fmt.Errorf("you have no item %q", v)
@@ -153,7 +161,8 @@ func (s *Service) items(ctx context.Context, refs []ref) ([]int64, error) {
 	return out, nil
 }
 
-// album finds one of the caller's albums by link, title, name or id.
+// album finds one of the caller's albums by id, link, title or name. A number
+// that is the id of one album and the title of another is refused.
 func (s *Service) album(ctx context.Context, r ref) (int64, error) {
 	v := strings.TrimSpace(string(r))
 	res, err := s.get(ctx, "/api/v1/albums", nil)
@@ -163,10 +172,21 @@ func (s *Service) album(ctx context.Context, r ref) (int64, error) {
 	list, _ := res["albums"].([]any)
 	slug := s.slugOf(v)
 	isLink := strings.Contains(v, "://")
+	byID := func(a object) bool { return !isLink && strconv.FormatInt(idOf(a), 10) == v }
+	for _, x := range list {
+		if a, ok := x.(object); ok && byID(a) {
+			for _, y := range list {
+				b, _ := y.(object)
+				if t, _ := b["title"].(string); idOf(b) != idOf(a) && strings.EqualFold(t, v) {
+					return 0, fmt.Errorf("%s is the id of one album and the title of another; use a link instead", v)
+				}
+			}
+			return idOf(a), nil
+		}
+	}
 	for _, match := range []func(object) bool{
 		func(a object) bool { t, _ := a["title"].(string); return !isLink && strings.EqualFold(t, v) },
 		func(a object) bool { t, _ := a["slug"].(string); return slug != "" && strings.EqualFold(t, slug) },
-		func(a object) bool { return !isLink && strconv.FormatInt(idOf(a), 10) == v },
 	} {
 		var hits []int64
 		for _, x := range list {

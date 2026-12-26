@@ -5,13 +5,16 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -30,7 +33,9 @@ const Path = "/mcp"
 var Enabled = settings.Define("mcp.enabled", false, nil)
 
 const (
-	callTimeout = 60 * time.Second // one tool call
+	callTimeout = 60 * time.Second // one tool call, waiting included
+	maxCalls    = 16               // tool calls running at once
+	maxKeyCalls = 4                // of one key
 	maxAnswer   = 24 << 20         // bytes read from an API answer
 )
 
@@ -51,6 +56,51 @@ type Service struct {
 	api    http.Handler
 	h      http.Handler
 	scopes map[string][]auth.Scope // tool name: what it needs
+
+	all  chan struct{} // a slot per running call
+	mu   sync.Mutex
+	keys map[int64]*keySlots
+}
+
+type keySlots struct {
+	c     chan struct{}
+	users int // calls running or waiting; guarded by Service.mu
+}
+
+// slot waits until the caller may run a tool. Calls hold whole texts in
+// memory, so their number is limited, overall and per key.
+func (s *Service) slot(ctx context.Context) (release func(), err error) {
+	key := auth.FromContext(ctx).KeyID
+	s.mu.Lock()
+	k := s.keys[key]
+	if k == nil {
+		k = &keySlots{c: make(chan struct{}, maxKeyCalls)}
+		s.keys[key] = k
+	}
+	k.users++
+	s.mu.Unlock()
+	leave := func() {
+		s.mu.Lock()
+		if k.users--; k.users == 0 {
+			delete(s.keys, key)
+		}
+		s.mu.Unlock()
+	}
+	busy := errors.New("the server is busy; try again")
+	select {
+	case k.c <- struct{}{}:
+	case <-ctx.Done():
+		leave()
+		return nil, busy
+	}
+	select {
+	case s.all <- struct{}{}:
+	case <-ctx.Done():
+		<-k.c
+		leave()
+		return nil, busy
+	}
+	return func() { <-s.all; <-k.c; leave() }, nil
 }
 
 const instructions = `snap is a self-hosted place to share files, pastes, short links, albums and one-time secrets. Every tool acts on the signed-in user's own content.
@@ -69,8 +119,13 @@ func New(d Deps) (*Service, error) {
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
-	s := &Service{d: d, scopes: map[string][]auth.Scope{}}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "snap", Title: "snap", Version: d.Version, WebsiteURL: d.Origin}, &mcp.ServerOptions{Instructions: instructions})
+	s := &Service{d: d, scopes: map[string][]auth.Scope{}, all: make(chan struct{}, maxCalls), keys: map[int64]*keySlots{}}
+	srv := mcp.NewServer(&mcp.Implementation{Name: "snap", Title: "snap", Version: d.Version, WebsiteURL: d.Origin}, &mcp.ServerOptions{
+		Instructions: instructions,
+		// No listChanged: the tools never change, so there is nothing for a
+		// client to keep a stream open for.
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+	})
 	s.addTools(srv)
 	srv.AddReceivingMiddleware(s.onlyAllowed)
 	s.h = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{
@@ -110,6 +165,18 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	// One message per request, so that the per-key limit counts calls. Only
+	// one old protocol version had batches, and clients don't send them.
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		web.JSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "Request body is too large."})
+		return
+	}
+	if b := bytes.TrimSpace(body); len(b) > 0 && b[0] == '[' {
+		web.JSON(w, http.StatusBadRequest, map[string]string{"error": "Send one message per request; batches are not supported."})
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
 	s.h.ServeHTTP(w, r)
 }
 
@@ -134,6 +201,7 @@ func (s *Service) onlyAllowed(next mcp.MethodHandler) mcp.MethodHandler {
 
 // audit records what a tool deleted.
 func (s *Service) audit(ctx context.Context, target string, details map[string]any) {
+	ctx = context.WithoutCancel(ctx) // it is gone, whether or not the caller waited
 	r, err := http.NewRequestWithContext(ctx, http.MethodPost, Path, nil)
 	if err != nil {
 		return

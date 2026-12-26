@@ -32,7 +32,7 @@ CREATE TABLE oauth_tokens (
   key_id     INTEGER NOT NULL REFERENCES api_keys (id) ON DELETE CASCADE,
   kind       TEXT NOT NULL CHECK (kind IN ('access', 'refresh')),
   expires_at INTEGER NOT NULL,
-  used_at    INTEGER -- refresh tokens: when it was exchanged; 0 when a retry replaced it
+  used_at    INTEGER -- refresh tokens: when it was exchanged
 ) STRICT;
 CREATE INDEX oauth_tokens_key ON oauth_tokens (key_id);
 CREATE INDEX oauth_tokens_expiry ON oauth_tokens (expires_at);
