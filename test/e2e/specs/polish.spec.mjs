@@ -141,6 +141,7 @@ test("album tiles: Space on the handle, arrows and Space reorder them, and the t
   const before = await names();
   expect(before).toHaveLength(3);
 
+  await page.getByRole("button", { name: "Rearrange" }).click();
   const handle = page.locator("[data-member]").first().getByRole("button", { name: /^Reorder/ });
   await handle.focus();
   await page.keyboard.press("Space");

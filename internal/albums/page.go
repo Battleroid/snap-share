@@ -3,7 +3,9 @@ package albums
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Battleroid/snap-share/internal/items"
 	"github.com/Battleroid/snap-share/internal/web"
@@ -41,13 +43,26 @@ func Icon(it *items.Item) string {
 	return "file"
 }
 
+// hasSize says whether it has content of its own; links and albums do not.
+func hasSize(it *items.Item) bool {
+	return it.Kind == items.KindFile || it.Kind == items.KindPaste || it.Kind == items.KindGist
+}
+
+// shownSize is the size a card shows, 0 for one that shows none.
+func shownSize(it *items.Item) int64 {
+	if !hasSize(it) {
+		return 0
+	}
+	return it.Size
+}
+
 // CardFor builds a card for it. viewer says the requester may open it.
 func (s *Service) CardFor(it *items.Item, viewer bool) Card {
 	c := Card{
 		Item: it, Name: it.Name(), Type: items.TypeOf(it), URLs: s.d.Items.URLs(it, viewer), Icon: Icon(it),
 		Private: it.Visibility == items.Private, Password: it.PasswordHash != "", Expired: it.Expired(s.now()),
 	}
-	if it.Kind == items.KindFile || it.Kind == items.KindPaste || it.Kind == items.KindGist {
+	if hasSize(it) {
 		c.Size = web.HumanBytes(it.Size)
 	}
 	c.Picture = s.picture(it, viewer)
@@ -88,6 +103,17 @@ type pageView struct {
 	Embed     *items.EmbedView // OpenGraph/Twitter card: a gallery of public members
 	View      string           // the layout shown: ?view=, else the album's default (ViewGrid, ViewList)
 	Default   string           // the album's default layout, which the owner's switch changes
+	Sort      sortView
+	Order     string // owner: every member's id in custom order, comma-separated
+}
+
+// sortView is the page's sort control.
+type sortView struct {
+	Current string // the order shown: ?sort=, else Default
+	Default string // the album's default order, which the owner's choice changes
+	Key     string // Current without its direction
+	Desc    bool
+	Keys    []struct{ Key, Label string }
 }
 
 // Page renders an album's share page (installed with items.SetAlbumPage).
@@ -109,19 +135,36 @@ func (s *Service) Page(w http.ResponseWriter, r *http.Request, al *items.Item, o
 		return
 	}
 	v.View = viewFor(r, v.Default)
+	if v.Sort.Default, err = DefaultSort(r.Context(), s.d.DB.R, al.ID); err != nil {
+		s.d.Items.Fail(w, r, err)
+		return
+	}
+	v.Sort.Current, v.Sort.Keys = sortFor(r, v.Sort.Default), sortKeys
+	v.Sort.Key, v.Sort.Desc = splitSort(v.Sort.Current)
+	if !owner {
+		members = slices.DeleteFunc(members, func(m *items.Item) bool { return !s.d.Items.Viewable(r, m) })
+	}
+	// The cover keeps the custom order, whatever order the page is in.
 	var size int64
+	order := make([]string, 0, len(members))
 	for _, m := range members {
-		if !owner && !s.d.Items.Viewable(r, m) {
-			continue
+		size += shownSize(m)
+		order = append(order, strconv.FormatInt(m.ID, 10))
+		if len(v.Cover) < 3 {
+			if p := s.picture(m, true); p != "" {
+				v.Cover = append(v.Cover, p)
+			}
 		}
-		c := s.CardFor(m, true)
-		v.Cards = append(v.Cards, c)
-		if c.Size != "" {
-			size += m.Size
-		}
-		if c.Picture != "" && len(v.Cover) < 3 {
-			v.Cover = append(v.Cover, c.Picture)
-		}
+	}
+	if owner {
+		v.Order = strings.Join(order, ",")
+	}
+	if members, err = sorted(r.Context(), s.d.DB.R, al.ID, members, v.Sort.Current); err != nil {
+		s.d.Items.Fail(w, r, err)
+		return
+	}
+	for _, m := range members {
+		v.Cards = append(v.Cards, s.CardFor(m, true))
 	}
 	if owner && items.OwnerSession(r, al) {
 		s.MarkMedia(r.Context(), v.Cards)

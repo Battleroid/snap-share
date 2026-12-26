@@ -2,9 +2,11 @@
 // runs). It swaps the layout in place. A visitor's choice goes in the URL
 // (?view=list), so a reload or a shared link keeps it; the album's default
 // leaves the URL clean. The owner's switch (data-album-view-save) sets the
-// default visitors get, and goes back with a toast if that fails.
+// default visitors get, and goes back with a toast if that fails. The Sort
+// control in the same bar is album-sort.js.
 
 import { pbToast } from "../vendor/patchbay/patchbay.mjs";
+import "./album-sort.js"; // binds the Sort control beside the switch
 
 // viewURL is href with ?view= set for view, or removed when it is def.
 export function viewURL(href, view, def) {

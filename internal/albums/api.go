@@ -17,6 +17,7 @@ type AlbumJSON struct {
 	items.ItemJSON
 	Count int              `json:"count"`
 	View  string           `json:"view,omitempty"` // a single album: the layout visitors get first
+	Sort  string           `json:"sort,omitempty"` // a single album: the order its page shows first; Items is always in custom order
 	Items []items.ItemJSON `json:"items,omitempty"`
 }
 
@@ -29,6 +30,9 @@ func (s *Service) albumJSON(ctx context.Context, owner int64, al *items.Item, wi
 	}
 	j.Count = len(members)
 	if j.View, err = DefaultView(ctx, s.d.DB.R, al.ID); err != nil {
+		return j, err
+	}
+	if j.Sort, err = DefaultSort(ctx, s.d.DB.R, al.ID); err != nil {
 		return j, err
 	}
 	if withItems {
@@ -71,6 +75,19 @@ func (s *Service) own(r *http.Request) (*auth.Principal, *items.Item, error) {
 	}
 	al, err := s.Album(r.Context(), s.d.DB.R, p.UserID, id)
 	return p, al, err
+}
+
+// editable is own for the settings routes: a key without albums:read changes
+// only the albums it created.
+func (s *Service) editable(r *http.Request) (*items.Item, error) {
+	p, al, err := s.own(r)
+	if err != nil {
+		return nil, err
+	}
+	if !items.MayEdit(p, al) {
+		return nil, ErrNotFound
+	}
+	return al, nil
 }
 
 func (s *Service) apiGet(w http.ResponseWriter, r *http.Request) error {
@@ -203,10 +220,13 @@ func (s *Service) apiDelete(w http.ResponseWriter, r *http.Request) error {
 }
 
 // itemsReq is POST /api/v1/albums/{id}/items. add appends (in the given
-// order), remove takes out, and order moves the listed members to the front
-// in that order, keeping the rest after them as they were.
+// order), or puts the items in front of the member before when that is set
+// and still in the album; remove takes out, and order moves the listed
+// members to the front in that order, keeping the rest after them as they
+// were.
 type itemsReq struct {
 	Add    []int64 `json:"add"`
+	Before int64   `json:"before"`
 	Remove []int64 `json:"remove"`
 	Order  []int64 `json:"order"`
 }

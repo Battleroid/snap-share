@@ -43,12 +43,9 @@ func viewFor(r *http.Request, def string) string {
 // apiView handles PUT /api/v1/albums/{id}/view {"view": "grid"|"list"}:
 // the layout visitors get by default. It answers {"view": …}.
 func (s *Service) apiView(w http.ResponseWriter, r *http.Request) error {
-	p, al, err := s.own(r)
+	al, err := s.editable(r)
 	if err != nil {
 		return err
-	}
-	if !items.MayEdit(p, al) { // a key without albums:read changes only its own albums
-		return ErrNotFound
 	}
 	var req struct {
 		View string `json:"view"`

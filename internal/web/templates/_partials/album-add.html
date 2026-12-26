@@ -7,6 +7,13 @@ album and reads the choice.
   selected  the album chosen at first, by id; the first one when unset
   single    true for one item: the text speaks of it instead of a count
 */}}
+{{/*
+album.offer: the fields of the composer's "N files uploaded" prompt, the same
+choice on one line (js/upload.js adds them to the prompt).
+  options   the albums, as for album.add
+*/}}
+{{define "album.offer"}}<span class="pb-select pb-select--sm app-album-offer__album"{{if not .options}} hidden{{end}}><select name="album_id" aria-label="Album" data-album-select><option value="new" selected>New album</option>{{range .options}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></span>
+<span class="pb-input pb-input--sm app-album-offer__title" data-album-new><input type="text" name="title" maxlength="200" placeholder="Album title (optional)" aria-label="Album title" autocomplete="off"></span>{{end}}
 {{define "album.add"}}{{$sel := .selected}}<dialog class="pb-dialog" id="{{.id}}" aria-labelledby="{{.id}}-title">
   <form method="dialog" data-bulk-form="album">
     {{template "dialog.head" (dict "title" "Add to album" "id" (print .id "-title"))}}

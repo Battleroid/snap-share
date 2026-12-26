@@ -87,9 +87,11 @@ test("two uploaded files offer an album, which opens with both in order", async 
   expect(body.items).toHaveLength(2);
   expect(body).toEqual({ ...want, title: `${tag} album`, items: body.items });
 
-  const ok = offers.locator('.pb-notice[data-status="ok"]');
-  await expect(ok.locator(".pb-notice__title")).toHaveText("Album created");
-  await expect(offers.locator(".pb-notice")).toHaveCount(1); // the prompt and its error are gone
+  // The album is where uploads go now (album-upload.spec.mjs has the rest).
+  await expect(page.locator(".pb-toast", { hasText: `Created ${tag} album with 2 files` })).toBeVisible();
+  const ok = offers.locator(".pb-notice");
+  await expect(ok).toHaveCount(1); // the prompt and its error are gone
+  await expect(ok.locator(".pb-notice__title")).toHaveText(`Adding to ${tag} album`);
   await expect(ok.getByRole("button", { name: "Copy link" })).toBeVisible();
   await expect(page.locator("[data-recent] .app-recent").first()).toContainText(`${tag} album`);
 
@@ -99,7 +101,7 @@ test("two uploaded files offer an album, which opens with both in order", async 
   expect(errors).toEqual([]);
 });
 
-test("one album prompt counts every uploaded file, failed files are left out, one file gets none", async ({ page }) => {
+test("one album prompt counts every uploaded file, failed files are left out, one file gets it too", async ({ page }) => {
   const errors = watchErrors(page);
   await signIn(page);
   const tag = tagOf();
@@ -114,7 +116,7 @@ test("one album prompt counts every uploaded file, failed files are left out, on
 
   await dropFiles(page, [`${tag}-1.png`]);
   await expect(doneRow(page, `${tag}-1.png`)).toBeVisible();
-  await expect(prompt).toHaveCount(0); // one file gets none
+  await expect(prompt.locator(".pb-notice__title")).toHaveText("1 file uploaded");
 
   await dropFiles(page, [`${tag}-2.png`, `${tag}-bad.png`, `${tag}-3.png`]);
   await expect(prompt).toHaveCount(1);
@@ -135,8 +137,8 @@ test("one album prompt counts every uploaded file, failed files are left out, on
 
   await prompt.locator('input[name="title"]').fill(`${tag} pair`);
   await prompt.getByRole("button", { name: "Create album" }).click();
-  const link = offers.locator('.pb-notice[data-status="ok"] a');
-  await expect(link).toBeVisible();
+  await expect(prompt.locator(".pb-notice__title")).toHaveText(`Adding to ${tag} pair`);
+  const link = prompt.locator("a");
   await page.goto(await link.getAttribute("href"));
   await expect(page.locator("[data-member] .pb-media__name")).toHaveText([`${tag}-6.png`, `${tag}-7.png`]);
   expect(errors).toEqual([]);

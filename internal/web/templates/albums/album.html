@@ -1,7 +1,9 @@
 {{/* Album share page. Members are filtered server-side to what this viewer may open.
      The details card sits above the grid; the grid is the kit Media grid (or, with
      app-album-grid--list, one row per member: ?view=list or the album's default), and for the
-     owner a kit Sortable (tiles) with a menu per tile (js/album.js). Pictures, videos
+     owner a kit Sortable (tiles) with a menu per tile (js/album.js). The drag handles and the
+     menus' Move items are only there while the owner is rearranging: album.js adds them from
+     the templates below. Pictures, videos
      and audio open in the kit ImageViewer (a[data-imageviewer-item]; js/share.js binds it);
      any other file's tile links to its page and has a Download button.
      The tile is media.tile's markup with the viewer link and the owner's tools added. */}}
@@ -26,7 +28,7 @@
     <label class="pb-drop pb-drop--slim" data-drop data-max="{{$v.MaxUpload}}" data-blocked="{{$v.Blocked}}"><input type="file" multiple>
       <span class="pb-icon pb-icon--upload pb-drop__icon" aria-hidden="true"></span>
       <span class="pb-drop__title">Drop files to add them</span>
-      <span class="pb-drop__hint">or <u>browse</u> · up to {{bytes $v.MaxUpload}} each</span></label>
+      <span class="pb-drop__hint">or <u>browse</u> · paste an image · up to {{bytes $v.MaxUpload}} each</span></label>
     <div data-album-error hidden></div>
     <section class="pb-upq app-upq" aria-label="Uploads" data-upq data-upq-controls="cancel" hidden>
       <div class="pb-upq__head"><p class="pb-upq__title" role="status"></p></div>
@@ -39,32 +41,41 @@
 
   {{if or $v.Cards $v.Drop}}{{/* The owner's empty album has the (hidden) list too, for the first files dropped on it. */}}
   <div class="app-stack" data-album-body{{if not $v.Cards}} hidden{{end}}>
-    {{/* Grid | List (js/album-view.js, which shows it). A visitor's choice goes in the URL (?view=); the owner's is the album's default. */}}
+    {{/* The bar (js/album-view.js shows it): the order (js/album-sort.js) and Grid | List. A visitor's choices go in the URL (?sort=, ?view=); the owner's are the album's defaults. */}}
     <div class="pb-toolbar app-album-bar" hidden data-album-view data-album-view-default="{{$v.Default}}"{{if $v.Owner}} data-album-view-save="/api/v1/albums/{{$v.Album.ID}}/view"{{end}}>
+      <div class="app-album-sort" data-album-sort="{{$v.Sort.Current}}" data-album-sort-default="{{$v.Sort.Default}}"{{if $v.Owner}} data-album-sort-save="/api/v1/albums/{{$v.Album.ID}}/sort"{{end}}>
+        <span class="pb-select pb-select--sm"><select name="album-sort" aria-label="Sort" autocomplete="off">{{range $v.Sort.Keys}}<option value="{{.Key}}"{{if eq .Key $v.Sort.Key}} selected{{end}}>{{.Label}}</option>{{end}}</select></span>
+        <div class="pb-seg pb-seg--icon pb-seg--sm" role="radiogroup" aria-label="Direction">
+          <label title="Ascending"><input type="radio" name="album-dir" value="asc"{{if not $v.Sort.Desc}} checked{{end}} aria-label="Ascending"><span class="pb-icon pb-icon--arrow-up" aria-hidden="true"></span></label><label title="Descending"><input type="radio" name="album-dir" value="desc"{{if $v.Sort.Desc}} checked{{end}} aria-label="Descending"><span class="pb-icon pb-icon--arrow-down" aria-hidden="true"></span></label>
+        </div>
+      </div>
+      {{if $v.Owner}}{{template "page.action" (dict "label" "Rearrange" "icon" "grip" "small" true "attrs" (dict "data-rearrange" ""))}}<button type="button" class="pb-btn pb-btn--primary pb-btn--sm" data-rearrange-done hidden>{{template "pb.icon" "check"}}Done</button>{{end}}
+      <span class="pb-toolbar__spacer"></span>
+      {{if $v.Owner}}{{template "page.action" (dict "label" "Add items" "icon" "plus" "small" true "href" $v.AddItems)}}{{end}}
       <div class="pb-seg pb-seg--icon pb-seg--sm" role="radiogroup" aria-label="View">
         <label title="Grid"><input type="radio" name="album-view" value="grid"{{if ne $v.View "list"}} checked{{end}} aria-label="Grid"><span class="pb-icon pb-icon--grid" aria-hidden="true"></span></label><label title="List"><input type="radio" name="album-view" value="list"{{if eq $v.View "list"}} checked{{end}} aria-label="List"><span class="pb-icon pb-icon--list" aria-hidden="true"></span></label>
       </div>
     </div>
     <div class="app-album-viewer" data-imageviewer="a[data-imageviewer-item]">
-    <ul class="pb-mediagrid app-album-grid{{if eq $v.View "list"}} app-album-grid--list{{end}}{{if $v.Owner}} pb-sortable pb-sortable--grid pb-sortable--tiles{{end}}"{{if $v.Owner}} data-sortable{{end}} aria-label="Items">
+    <ul class="pb-mediagrid app-album-grid{{if eq $v.View "list"}} app-album-grid--list{{end}}{{if $v.Owner}} pb-sortable pb-sortable--grid pb-sortable--tiles{{end}}"{{if $v.Owner}} data-sortable data-album-order="{{$v.Order}}"{{end}} aria-label="Items">
       {{range $v.Cards}}{{$c := .}}<li class="app-album-tile{{if $v.Owner}} pb-sort__item{{end}}" data-member="{{$c.Item.ID}}" data-id="{{$c.Item.ID}}"{{if $v.Owner}}{{if or $c.Item.Title (ne (print $c.Item.Kind) "file")}} data-rename-field="title" data-rename-value="{{$c.Item.Title}}"{{else}} data-rename-field="filename" data-rename-value="{{$c.Item.Filename}}"{{end}}{{end}}>
         <article class="pb-media pb-media--compact app-mtile">
           <a class="pb-media__frame app-mtile__frame{{if or (not $c.Picture) $c.Media}} pb-media__frame--icon{{end}}" href="{{if $c.Lightbox}}{{$c.URLs.Raw}}{{else}}{{$c.URLs.Page}}{{end}}"{{with $c.Lightbox}} data-imageviewer-item data-kind="{{.}}"{{end}} data-name="{{$c.Name}}"{{with $c.URLs.Thumb}} data-poster="{{.}}"{{end}}{{with $c.URLs.Preview}} data-teaser="{{.}}"{{end}} aria-label="{{$c.Name}}">{{template "media.thumb" (dict "id" $c.Item.ID "state" $c.Media "thumb" $c.Picture "icon" $c.Icon "dur" $c.Duration)}}</a>
           <div class="pb-media__body app-mtile__body">
             <div class="pb-media__head app-mtile__head"><a class="pb-media__name app-mtile__name" href="{{$c.URLs.Page}}" title="{{$c.Name}}" data-sort-label>{{$c.Name}}</a>{{if and (not $c.Lightbox) $c.URLs.Download}}<a class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm app-mtile__dl" href="{{$c.URLs.Download}}" aria-label="Download {{$c.Name}}" title="Download">{{template "pb.icon" "download"}}</a>{{end}}{{if $v.Owner}}{{template "row.actions" (dict "id" (print "member-" $c.Item.ID) "name" $c.Name "items" (list
               (dict "label" "Rename" "icon" "edit" "action" "album-rename")
-              (dict "label" "Move earlier" "icon" "arrow-up" "action" "album-earlier")
-              (dict "label" "Move later" "icon" "arrow-down" "action" "album-later")
               (dict "label" "Remove from album" "icon" "close" "action" "album-remove" "danger" true "attrs" (dict "data-confirm" (print "Remove " $c.Name " from this album?") "data-confirm-body" "The item stays in your library and keeps its own link. Only its place in this album goes." "data-confirm-ok" "Remove"))))}}{{end}}</div>
             <p class="pb-media__sub">{{$c.Type}}{{with $c.Size}} · {{.}}{{end}}</p>
             <div class="pb-media__badges">{{if $v.Owner}}{{if or $c.Private $c.Password}}{{if $c.Private}}{{template "item.visibility" (dict "visibility" "private" "password" $c.Password)}}{{else}}{{template "item.visibility" (dict "visibility" "" "password" true)}}{{end}}{{end}}{{if $c.Expired}}{{template "pb.badge" (dict "status" "down" "text" "expired")}}{{end}}{{end}}</div>
           </div>
-        </article>{{if $v.Owner}}
-        <button type="button" class="pb-sort__handle app-album-handle" aria-label="Reorder {{$c.Name}}">{{template "pb.icon" "grip"}}</button>{{end}}
+        </article>
       </li>{{end}}
     </ul>
     </div>
-    {{if $v.Owner}}<p class="pb-note app-album-note">Visitors see only the items they could open on their own. Private items and locked password items are hidden from them. They start in the view picked here and can switch for themselves.</p>{{end}}
+    {{if $v.Owner}}
+    <template data-rearrange-handle><button type="button" class="pb-sort__handle app-album-handle">{{template "pb.icon" "grip"}}</button></template>
+    <template data-rearrange-moves>{{template "row.item" (dict "label" "Move earlier" "icon" "arrow-up" "action" "album-earlier")}}{{template "row.item" (dict "label" "Move later" "icon" "arrow-down" "action" "album-later")}}</template>
+    <p class="pb-note app-album-note">Visitors see only the items they could open on their own. Private items and locked password items are hidden from them. They start in the order and view picked here and can switch for themselves.</p>{{end}}
   </div>
   {{end}}
   {{if $v.Cards}}

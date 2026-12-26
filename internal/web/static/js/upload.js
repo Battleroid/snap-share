@@ -10,10 +10,13 @@
 // file again from the server's offset, Remove forgets the row; Cancel all, the
 // aggregate line and the warning before leaving mid-transfer are the kit's.
 // A finished file leaves the queue as a result row with Copy link, Open and
-// its QR code. When two or more files have been uploaded since the album
-// prompt was last answered, one prompt offers to share them as one album.
+// its QR code. One prompt offers to put the files uploaded since it was last
+// answered in an album, new or existing. That album then stays the
+// destination: later files join it as they finish, until Stop.
 
-import { pbBusy, pbNoticeInto, pbAnnounce } from "../vendor/patchbay/patchbay.mjs";
+import { pbBusy, pbNoticeInto, pbAnnounce, pbGuardUnload, pbToast } from "../vendor/patchbay/patchbay.mjs";
+import { albumChange } from "./album-add.js";
+import { albumQueue } from "./album-queue.js";
 import { init as bind } from "./kit.js";
 import { el, icon, humanBytes, resultRow, addRecent, shortLink, arm } from "./item-rows.js";
 
@@ -38,9 +41,10 @@ class HTTPError extends Error {
 // canceled is what a transfer throws when the person canceled it.
 const canceled = () => Object.assign(new Error("Canceled."), { canceled: true });
 
-async function api(method, url, body, signal) {
+async function api(method, url, body, signal, keepalive = false) {
   const res = await fetch(url, {
     method,
+    keepalive,
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
@@ -144,17 +148,17 @@ function release(state) {
 
 // albumSet is the files uploaded since the album prompt was last answered:
 // add(item, order) records one (order is its place among the picked files, so
-// the album keeps the order they were picked in), items() lists them in that
-// order, and add returns true once there are two or more.
+// the album keeps the order they were picked in), and items() and entries()
+// list them in that order, without and with their place.
 export function albumSet() {
   let list = [];
   return {
     add(item, order = list.length) {
-      if (!item || list.some((e) => e.item.id === item.id)) return list.length >= 2;
+      if (!item || list.some((e) => e.item.id === item.id)) return;
       list.push({ item, order });
       list.sort((a, b) => a.order - b.order);
-      return list.length >= 2;
     },
+    entries: () => [...list],
     items: () => list.map((e) => e.item),
     remove(items) {
       const ids = new Set(items.map((i) => i.id));
@@ -176,7 +180,12 @@ export function albumBody(title, items, options = {}) {
 }
 
 // offerTitle is the album prompt's heading.
-export const offerTitle = (n) => `${n} files uploaded`;
+export const offerTitle = (n) => `${files(n)} uploaded`;
+
+const files = (n) => `${n} ${n === 1 ? "file" : "files"}`;
+
+// notAdded says that what (n files) uploaded but did not join the album.
+export const notAdded = (what, n, album, why) => `${what} uploaded, but not added to ${album}: ${why} ${n === 1 ? "It is" : "They are"} in Items.`;
 
 // linkMeta is the "link + copy" content shown when something is created.
 export function linkMeta(url) {
@@ -193,28 +202,31 @@ export function linkMeta(url) {
   return frag;
 }
 
-// albumPrompt is the one "N files uploaded" prompt in box: offering the
-// album, then (once made) its link. Another upload while it is open only
-// changes its count; dismissing it forgets the files.
-function albumPrompt(box, set) {
+// albumPrompt is the one "N files uploaded" prompt in box, offering a new
+// album or one there is (its fields are the page's [data-album-fields]
+// template, album.offer). Another upload while it is open only changes its
+// count; dismissing it forgets the files. onAlbum(album, entries, created)
+// runs once the files are in an album.
+function albumPrompt(box, set, onAlbum) {
   const wrap = el("div", "app-stack");
   wrap.dataset.offer = "open";
-  const prompt = pbNoticeInto(wrap, { title: offerTitle(set.count), body: "Share them together as one album, with one link.", dismissible: true });
+  const prompt = pbNoticeInto(wrap, { title: offerTitle(set.count), body: "An album shares several files under one link.", dismissible: true });
   const result = el("div");
   wrap.append(result);
 
   const form = el("form", "pb-notice__actions app-album-offer");
   form.method = "dialog";
-  const input = el("input");
-  Object.assign(input, { name: "title", type: "text", maxLength: 200, placeholder: "Album title (optional)", autocomplete: "off" });
-  input.setAttribute("aria-label", "Album title");
-  const field = el("span", "pb-input app-album-offer__title");
-  field.append(input);
-  const create = el("button", "pb-btn pb-btn--sm pb-btn--primary");
-  create.type = "submit";
-  create.dataset.busyLabel = "Creating…";
-  create.append(icon("folder"), "Create album");
-  form.append(field, create);
+  form.append(document.querySelector("template[data-album-fields]").content.cloneNode(true));
+  const submit = el("button", "pb-btn pb-btn--sm pb-btn--primary");
+  submit.type = "submit";
+  const label = () => {
+    const made = form.elements.album_id.value === "new";
+    submit.dataset.busyLabel = made ? "Creating…" : "Adding…";
+    submit.replaceChildren(icon("folder"), made ? "Create album" : "Add to album");
+  };
+  label();
+  form.append(submit);
+  form.addEventListener("change", label); // the title field is album-add.js's
   prompt.insertBefore(form, prompt.querySelector("[data-x]"));
 
   prompt.addEventListener("click", (e) => {
@@ -225,35 +237,91 @@ function albumPrompt(box, set) {
   });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const items = set.items();
-    pbBusy(true, create);
+    const entries = set.entries();
+    const items = entries.map((x) => x.item);
+    const { action, params } = albumChange(form);
+    const created = action === "new_album";
+    pbBusy(true, submit);
     try {
-      const album = await api("POST", "/api/v1/albums", albumBody(input.value, items, readOptions()));
+      const album = created
+        ? await api("POST", "/api/v1/albums", albumBody(params.title, items, readOptions()))
+        : await api("POST", `/api/v1/albums/${params.album_id}/items`, { add: items.map((i) => i.id) });
       set.remove(items);
-      wrap.dataset.offer = "done";
-      const ok = pbNoticeInto(wrap, { variant: "ok", title: "Album created", body: linkMeta(album.url) });
-      arm(ok);
-      addRecent(album);
+      onAlbum(album, entries, created);
     } catch (err) {
       pbNoticeInto(result, { variant: "down", title: err.message });
     } finally {
-      pbBusy(false, create);
+      pbBusy(false, submit);
     }
   });
   box.replaceChildren(wrap);
-  return wrap;
 }
 
 // showOffer puts the prompt in box, or updates the one that is there.
-function showOffer(box, set) {
-  if (set.count < 2) return;
+function showOffer(box, set, onAlbum) {
+  if (!set.count) return;
   const cur = box.firstElementChild;
   if (cur?.dataset.offer === "open") {
     const t = cur.querySelector(".pb-notice__title");
     if (t) t.textContent = offerTitle(set.count);
     return;
   }
-  albumPrompt(box, set);
+  albumPrompt(box, set, onAlbum);
+}
+
+// albumDestination is where the composer's uploads go once an album was
+// chosen in the prompt: it shows "Adding to <name>" with Stop in box, and
+// add(item, order) puts a finished file in the album. onEnd(missed) runs when
+// it is over: stopped, or the album is gone, with the files that missed it
+// ({ item, order }).
+function albumDestination(box, album, entries, onEnd) {
+  let count = entries.length;
+  let over = false;
+  const wrap = el("div", "app-stack");
+  const total = el("span", "pb-mono", files(count));
+  const body = document.createDocumentFragment();
+  body.append(linkMeta(album.url), " · ", total);
+  const notice = pbNoticeInto(wrap, { title: `Adding to ${album.name}`, body, actions: [{ label: "Stop", onClick: () => end([]) }] });
+  const problems = el("div");
+  wrap.append(problems);
+  box.replaceChildren(wrap);
+  arm(notice);
+  wrap.tabIndex = -1;
+  wrap.focus(); // the prompt that had it is gone
+
+  function end(missed) {
+    if (!over) {
+      over = true;
+      box.replaceChildren();
+    }
+    onEnd(missed);
+  }
+
+  let failed = 0;
+  const queue = albumQueue(async (change) => {
+    try {
+      await api("POST", `/api/v1/albums/${album.id}/items`, change, undefined, true);
+      return null;
+    } catch (err) {
+      return err;
+    }
+  }, {
+    placed: entries,
+    onAdded() { total.textContent = files(++count); },
+    onFailed(item, err, order) {
+      if (err.status === 404) { // deleted meanwhile
+        if (!over) pbToast({ status: "down", title: `${album.name} is gone`, body: "Later files are not added to it." });
+        end([{ item, order }]);
+        return;
+      }
+      const title = notAdded(++failed === 1 ? item.name : files(failed), failed, album.name, err.message);
+      if (over) pbToast({ status: "down", title });
+      else pbNoticeInto(problems, { variant: "down", dismissible: true, title });
+    },
+  });
+  // A file that is up but not in the album yet would be left out of it.
+  pbGuardUnload(null, () => queue.pending > 0);
+  return { add: queue.add };
 }
 
 // dropZone makes zone (a kit DropZone) take files: browsed, or dropped
@@ -313,6 +381,30 @@ export function dropZone(zone, accept, { active = () => true } = {}) {
     accept([...input.files]);
     input.value = "";
   });
+}
+
+// pasteZone uploads a pasted image (a screenshot, a copied picture) while
+// active() is true. Only files on the clipboard count, and never while typing
+// in a field. accept gets the files, named by the time they were pasted when
+// the browser only has its stock name for them.
+export function pasteZone(accept, { active = () => true } = {}) {
+  document.addEventListener("paste", (e) => {
+    if (!active()) return;
+    const t = e.target;
+    if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) return;
+    const pasted = [...(e.clipboardData?.files || [])];
+    if (!pasted.length) return;
+    e.preventDefault();
+    accept(pasted.map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], pastedName(f.type, new Date(), i), { type: f.type }))));
+  });
+}
+
+// pastedName is "pasted-2026-01-02-030405.png", with "-2" and so on for more
+// files in the same paste.
+export function pastedName(type, d, i = 0) {
+  const ext = (type.split("/")[1] || "png").split("+")[0];
+  const p = (n) => String(n).padStart(2, "0");
+  return `pasted-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${i ? `-${i + 1}` : ""}.${ext}`;
 }
 
 // uploads sends files through queueBox (a kit UploadQueue), two at a time,
@@ -419,18 +511,47 @@ export function uploads(zone, queueBox, { onUploaded = () => {}, onSettled = () 
 }
 
 function init(zone) {
-  const files = document.querySelector("[data-filelist]");
-  const queueBox = files.querySelector("[data-upq]");
-  const done = files.querySelector("[data-uploaded]");
+  const results = document.querySelector("[data-filelist]");
+  const queueBox = results.querySelector("[data-upq]");
+  const done = results.querySelector("[data-uploaded]");
   const offers = document.querySelector("[data-album-offers]");
   const offer = albumSet();
+  let dest = null; // the album uploads join, once one was chosen
+
+  function toAlbum(album, entries, created) {
+    const d = albumDestination(offers, album, entries, (missed) => {
+      if (dest === d) dest = null;
+      for (const { item, order } of missed) offer.add(item, order);
+      if (missed.length) showOffer(offers, offer, toAlbum);
+      else zone.querySelector("input[type=file]").focus(); // Stop is gone
+    });
+    dest = d;
+    pbToast({ status: "ok", title: created ? `Created ${album.name} with ${files(entries.length)}` : `Added ${files(entries.length)} to ${album.name}` });
+    if (created) {
+      addRecent(album);
+      const o = el("option", "", album.name);
+      o.value = String(album.id);
+      const select = document.querySelector("template[data-album-fields]").content.querySelector("select");
+      select.options[0].after(o);
+      select.parentElement.hidden = false;
+    }
+    // Files that finished while the album was being made.
+    for (const { item, order } of offer.entries()) d.add(item, order);
+    offer.clear();
+  }
+
   const accept = uploads(zone, queueBox, {
     onUploaded(item, file, order) {
       const thumb = file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
       done.hidden = false;
       done.prepend(resultRow(item, thumb));
       addRecent(item);
-      if (offers && offer.add(item, order)) showOffer(offers, offer);
+      if (dest) {
+        dest.add(item, order);
+      } else if (offers) {
+        offer.add(item, order);
+        showOffer(offers, offer, toAlbum);
+      }
     },
   });
 
@@ -440,26 +561,7 @@ function init(zone) {
   const panel = document.getElementById("panel-upload");
   const uploadOpen = () => !!panel && !panel.hidden;
   dropZone(zone, accept, { active: uploadOpen });
-
-  // Pasting an image (a screenshot, a copied picture) uploads it. Only files
-  // on the clipboard count, never while typing in a field, and never while
-  // another tab is open (the Secret tab must not upload unencrypted).
-  document.addEventListener("paste", (e) => {
-    if (!uploadOpen()) return;
-    const t = e.target;
-    if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) return;
-    const pasted = [...(e.clipboardData?.files || [])];
-    if (!pasted.length) return;
-    e.preventDefault();
-    accept(pasted.map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], pastedName(f, i), { type: f.type }))));
-  });
-
-  function pastedName(f, i) {
-    const ext = (f.type.split("/")[1] || "png").split("+")[0];
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, "0");
-    return `pasted-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${i ? `-${i + 1}` : ""}.${ext}`;
-  }
+  pasteZone(accept, { active: uploadOpen });
 }
 
 const drop = globalThis.document?.querySelector("#panel-upload [data-drop]");

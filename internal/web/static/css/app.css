@@ -159,10 +159,11 @@ Sections:
 /* Composer: the tall drop zone, the upload queue and results. */
 .app-drop-tall { min-height: 16rem; align-content: center; }
 .app-upq { max-width: none; box-shadow: none; }
-/* The one album prompt (or "Album created"), spaced like the rest of the panel. */
+/* The one album prompt (or "Adding to <album>"), spaced like the rest of the panel. */
 .app-album-offers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
 .app-album-offers:empty { display: none; }
-.app-album-offer { flex: 1 1 18rem; flex-wrap: wrap; justify-content: flex-end; align-items: center; min-width: 0; }
+.app-album-offer { flex: 1 1 18rem; flex-wrap: wrap; align-items: center; min-width: 0; }
+.app-album-offer__album { flex: 1 1 8rem; min-width: 0; max-width: 20rem; }
 .app-album-offer__title { flex: 1 1 8rem; min-width: 0; max-width: 20rem; }
 .app-result { grid-template-columns: auto minmax(0, 1fr) minmax(0, 28rem); }
 .app-result .app-item-end { justify-content: flex-end; }
@@ -287,18 +288,12 @@ Sections:
 /* Tiles share the row out: the kit's .pb-mediagrid caps a track at 220px and ignores --tile-min. auto-fill (not auto-fit) keeps two tiles from stretching across the page. */
 .app-album-grid, .app-dash-grid { grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr)); }
 .app-mtile__dl { flex: none; margin-inline-start: auto; }
-/* The drag handle shows on the tile under the pointer, on keyboard focus and while dragging; always on touch screens, which have no hover. Opacity keeps it focusable. */
-.app-album-handle { opacity: 0; transition: opacity .12s; }
-.app-album-tile:hover > .app-album-handle,
-.app-album-tile:focus-within > .app-album-handle,
-.app-album-tile[data-grabbed] > .app-album-handle { opacity: 1; }
-@media (hover: none) { .app-album-handle { opacity: 1; } }
 @media (max-width: 40rem) {
   .app-album-head { grid-template-columns: minmax(0, 1fr); }
   .app-album-grid, .app-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* The album's Grid | List switch, at the end of the row above the members. */
-.app-album-bar { justify-content: flex-end; }
+/* The row above the members: the order at the start, Add items and Grid | List at the end. */
+.app-album-sort { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 /* List view: the same tiles laid out one per row, so a name has the page's width and wraps instead of being cut.
    Doubled class: it beats the phone rule above. The Sortable, the menus and the viewer are unchanged. */
 .app-album-grid.app-album-grid--list { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
