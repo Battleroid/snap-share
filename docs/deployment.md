@@ -124,7 +124,7 @@ snap writes JSON lines to stdout (`docker compose logs -f snap`) with a `level` 
 
 `SNAP_AUDIT_LOG=stdout` adds the audit log to the same output as records tagged `log=audit`, or `SNAP_AUDIT_LOG=audit/audit.jsonl` writes it to a file under `/data`. Both are meant for a log shipper such as Vector ([observability.md](observability.md#audit-stream)); Admin › Audit keeps working from the database either way.
 
-Caddy's access log (`docker compose logs caddy`) uses the filter in the Caddyfile, which replaces secret ids, zip tokens and query strings with `REDACTED` and drops the `X-Snap-*` headers and `Location`. Keep a filter like it if you change the log setup.
+Caddy's logs (`docker compose logs caddy`) use the filter in the Caddyfile, which replaces secret ids, zip and upload-link tokens and query strings with `REDACTED` and drops the `X-Snap-*` headers and `Location`. It covers the access log and Caddy's own log, where requests that fail while snap is down end up. Keep a filter like it on both if you change the log setup.
 
 Docker's default log driver keeps container logs without limit. Set log rotation in `/etc/docker/daemon.json` or a `logging:` block.
 
