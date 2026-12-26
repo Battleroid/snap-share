@@ -108,6 +108,13 @@ test("audit: no sideways scroll at 1120 and 1280, and the filters apply on chang
     await expect(page.locator('.app-audit th[data-k="details"]')).toBeVisible();
     await expect(page.locator('.app-audit th[data-k="ip"]')).toBeHidden();
   }
+  // The Columns menu says which columns are off, and turns one back on.
+  await page.getByRole("button", { name: "Columns" }).click();
+  const ip = page.getByRole("checkbox", { name: "IP", exact: true });
+  await expect(ip).not.toBeChecked();
+  await ip.check();
+  await expect(page.locator('.app-audit th[data-k="ip"]')).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Choosing an action filters at once; the Filter button is for use without script.
   await expect(page.getByRole("button", { name: "Filter" })).toBeHidden();
@@ -164,4 +171,35 @@ test("album tiles: Space on the handle, arrows and Space reorder them, and the t
   const m = await menu.boundingBox();
   expect(m.y).toBeLessThan(b.y + b.height + 40);
   expect(Math.abs(m.x - b.x)).toBeLessThan(260);
+});
+
+test("on a phone, tables become labeled cards and no page scrolls sideways", async ({ browser }) => {
+  const page = await signedIn(browser, { width: 375, height: 800 });
+  await page.goto("/admin/users");
+  const row = page.locator(`tr[data-user="${user}"]`);
+  await expect(row.locator('td[data-label="Storage"]')).toBeVisible(); // was dropped on phones
+  await expect(row.locator('td[data-label="Last sign-in"]')).toBeVisible();
+  for (const path of ["/admin/users", "/admin/content", "/settings/integrations", "/settings/notifications", "/settings/security", "/settings/keys"]) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
+  }
+});
+
+test("the account menu is a menu: arrow keys move through it", async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: /^Signed in as / }).focus();
+  await page.keyboard.press("Enter");
+  const items = page.locator("#account-menu").getByRole("menuitem");
+  await expect(items).toHaveCount(2);
+  await items.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(items.last()).toBeFocused();
+});
+
+test("New album opens its dialog through the kit's opener", async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto("/dashboard?type=album");
+  await page.locator('[data-head-action="albums"]').click();
+  await expect(page.locator("#album-new")).toBeVisible();
 });

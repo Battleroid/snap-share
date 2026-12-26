@@ -859,11 +859,13 @@ function pbNotice(o){o=o||{};var v=o.variant||o.status||'info',b=o.bodyHTML!=nul
   return '<div class="pb-notice"'+(v!=='info'?' data-status="'+pbEsc(v)+'"':'')+' role="'+(v==='down'?'alert':'status')+'"><span class="pb-icon pb-icon--status-'+pbEsc(v)+'"></span>'+(o.title?'<p class="pb-notice__title">'+pbEsc(o.title)+'</p>':'')+
     (b?'<p class="pb-notice__body">'+b+'</p>':'')+(acts?'<div class="pb-notice__actions">'+acts+'</div>':'')+(o.dismissible?'<button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" data-x aria-label="'+pbEsc(pbStrings.dismiss)+'"><span class="pb-icon pb-icon--close"></span></button>':'')+'</div>';}
 /* pbNoticeInto(container, opts): replaces the container's content with the notice (opts.append: add it after what is there) and returns the .pb-notice element.
-   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container. */
+   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container.
+   A container marked hidden (an empty slot in a pb-stack takes no space) is shown with the notice, and hidden again once it is empty and focus has left it. */
 function pbNoticeInto(c,o){o=o||{};var t=document.createElement('template');t.innerHTML=pbNotice(Object.assign({},o,o.body&&o.body.nodeType?{body:''}:{})).trim();var n=t.content.firstElementChild;
   if(o.body&&o.body.nodeType){var p=document.createElement('p');p.className='pb-notice__body';p.appendChild(o.body);var at=n.querySelector('.pb-notice__actions,[data-x]');n.insertBefore(p,at);}
-  if(!o.append)c.replaceChildren();c.appendChild(n);
-  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();}return;}
+  if(!o.append)c.replaceChildren();c.appendChild(n);if(c.hidden){c.hidden=false;c.__pbSlot=true;}
+  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();
+      if(c.__pbSlot&&!c.children.length){if(document.activeElement!==c)c.hidden=true;else c.addEventListener('focusout',function h(){c.removeEventListener('focusout',h);if(!c.children.length)c.hidden=true;});}}return;}
     var a=b.dataset.i!=null&&(o.actions||[])[+b.dataset.i];if(a&&a.onClick)a.onClick(e,n);});
   return n;}
 

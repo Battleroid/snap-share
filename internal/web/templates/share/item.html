@@ -2,7 +2,7 @@
 
 {{/* The media full width, then one details card (share.details). */}}
 {{define "content"}}{{$v := .Data}}
-<div class="app-page app-share">
+<div class="pb-stack app-share">
   {{if eq $v.View "image"}}
   {{/* Contained on the sunk stage; a click opens the kit ImageViewer (zoom, Esc). Without script the link opens the file. */}}
   <article class="pb-media" data-imageviewer><a class="pb-media__frame pb-media__frame--contain app-stage" href="{{$v.RawURL}}" data-imageviewer-item data-kind="image" data-name="{{$v.Name}}" aria-label="Open full size"><img src="{{$v.RawURL}}" alt="{{$v.Name}}"{{if $v.Item.Width}} width="{{$v.Item.Width}}" height="{{$v.Item.Height}}"{{end}}></a></article>

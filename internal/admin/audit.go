@@ -65,6 +65,9 @@ type dtColumn struct {
 	Sticky bool   `json:"sticky,omitempty"`
 	Width  int    `json:"width,omitempty"`
 	Sort   bool   `json:"sort"`
+	// Min is the table width in rem below which the column starts hidden
+	// (js/kit.js narrowColumns); the Columns menu can show it.
+	Min int `json:"min,omitempty"`
 }
 
 // dtRow is one audit entry for the table: its cells, and the pairs its
@@ -108,11 +111,11 @@ func (p dtPairs) MarshalJSON() ([]byte, error) {
 
 var auditColumns = []dtColumn{
 	{Key: "at", Label: "Time", Mono: true, Sticky: true},
-	{Key: "actor", Label: "Actor", Mono: true},
-	{Key: "ip", Label: "IP", Mono: true},
+	{Key: "actor", Label: "Actor", Mono: true, Min: 38},
+	{Key: "ip", Label: "IP", Mono: true, Min: 80},
 	{Key: "action", Label: "Action", Mono: true},
-	{Key: "target", Label: "Target", Mono: true},
-	{Key: "details", Label: "Details", Mono: true, Width: 140},
+	{Key: "target", Label: "Target", Mono: true, Min: 80},
+	{Key: "details", Label: "Details", Mono: true, Width: 140, Min: 38},
 }
 
 // auditTable is the audit page's TableTools table. An entry's expanded row

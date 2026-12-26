@@ -15,7 +15,7 @@ The time range picker, the auto-refresh picker and the time-series chart work to
 
 ## Keys
 
-- Chart: `pbTimeSeries(el)` draws lines with a crosshair tooltip for every series, legend toggles (Alt-click shows only one), hover-to-focus, drag-to-zoom, ← → reading on focus and Esc to reset.
+- Chart: `pbTimeSeries(el)` draws lines with a crosshair tooltip for every series, legend toggles (Alt-click shows only one), hover-to-focus, drag-to-zoom (a drag must cover at least two points), ← → reading on focus and Esc to reset.
 
 ## Events
 

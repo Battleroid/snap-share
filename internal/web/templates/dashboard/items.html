@@ -1,6 +1,6 @@
 {{/* Items dashboard (also "Albums": the same page filtered to albums). "content" is the page; "dash-results" is what htmx swaps when the filters change. */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page" data-dashboard data-sender="{{$d.Sender}}">
+<section class="pb-stack" data-dashboard data-sender="{{$d.Sender}}">
   {{/* Items starts a new upload; Albums starts a new album (a dialog asking for a title). Both are here; dashboard.js shows the one that fits the list the filters swapped in. */}}
   {{$alb := eq $d.F.Type "album"}}
   {{$newItem := dict "label" "New" "icon" "plus" "href" "/" "primary" true "attrs" (dict "data-head-action" "items")}}
@@ -80,7 +80,7 @@
     <span class="app-dash-tile__check"><input type="checkbox" class="pb-check" value="{{.Item.ID}}" aria-label="Select {{.Name}}" data-row></span>
     <span class="app-dash-tile__menu">{{template "dash.rowactions" .}}</span>
   </li>{{end}}
-</ul>{{else}}{{template "page.empty" (dict "icon" "search" "title" (or (and (eq $d.F.Type "album") "No albums match") "No items match") "body" "Clear the search or the filters to see everything." "compact" true)}}{{end}}
+</ul>{{else}}{{template "page.empty" (dict "icon" "search" "title" (or (and (eq $d.F.Type "album") "No albums match") "No items match") "body" "Clear the search or the filters to see everything." "action" (dict "label" "Clear filters" "href" (or (and (eq $d.F.Type "album") "/dashboard?type=album") "/dashboard")) "compact" true)}}{{end}}
 {{else}}
 <div class="pb-tablescroll">
   <table class="pb-table">
@@ -103,7 +103,7 @@
         <td class="pb-cell-actions">{{template "dash.rowactions" .}}</td>
       </tr>
       {{else}}
-      {{template "page.emptyrow" (dict "cols" 7 "icon" "search" "title" (or (and (eq $d.F.Type "album") "No albums match") "No items match") "body" "Clear the search or the filters to see everything.")}}
+      {{template "page.emptyrow" (dict "cols" 7 "icon" "search" "title" (or (and (eq $d.F.Type "album") "No albums match") "No items match") "body" "Clear the search or the filters to see everything." "action" (dict "label" "Clear filters" "href" (or (and (eq $d.F.Type "album") "/dashboard?type=album") "/dashboard")))}}
       {{end}}
     </tbody>
   </table>
@@ -149,7 +149,7 @@
 <dialog class="pb-dialog" id="dash-expiry" aria-labelledby="dash-expiry-title">
   <form method="dialog" data-bulk-form="set_expiry">
     {{template "dash.dialoghead" (dict "id" "dash-expiry" "title" "Set expiry")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p>For <span data-count></span>.</p>
       {{template "pb.select" (dict "label" "expires" "name" "expires" "value" "7d" "options" (expiries))}}
       {{template "dash.error"}}
@@ -161,7 +161,7 @@
 <dialog class="pb-dialog" id="dash-visibility" aria-labelledby="dash-visibility-title">
   <form method="dialog" data-bulk-form="set_visibility">
     {{template "dash.dialoghead" (dict "id" "dash-visibility" "title" "Set visibility")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p>For <span data-count></span>.</p>
       <div class="pb-seg" role="radiogroup" aria-label="Visibility">
         <label><input type="radio" name="visibility" value="unlisted" checked>unlisted</label><label><input type="radio" name="visibility" value="private">private</label>
@@ -175,7 +175,7 @@
 <dialog class="pb-dialog" id="dash-password" aria-labelledby="dash-password-title">
   <form method="dialog" data-bulk-form="set_password">
     {{template "dash.dialoghead" (dict "id" "dash-password" "title" "Set password")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p>For <span data-count></span>. Anyone who unlocked them before has to enter the new one.</p>
       {{template "pb.password" (dict "label" "password" "name" "password" "autocomplete" "new-password" "required" true "private" true)}}
       {{template "dash.error"}}
@@ -187,7 +187,7 @@
 <dialog class="pb-dialog pb-dialog--sm" id="dash-clearpw" aria-labelledby="dash-clearpw-title">
   <form method="dialog" data-bulk-form="clear_password">
     {{template "dash.dialoghead" (dict "id" "dash-clearpw" "title" "Remove the password?" "status" "warn")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p>From <span data-count></span>. Anyone with a link can open them unless they are private.</p>
       {{template "dash.error"}}
     </div>
@@ -200,7 +200,7 @@
 <dialog class="pb-dialog" id="dash-tags" aria-labelledby="dash-tags-title">
   <form method="dialog" data-bulk-form="tags">
     {{template "dash.dialoghead" (dict "id" "dash-tags" "title" "Tags")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p>For <span data-count></span>.</p>
       <div class="pb-seg pb-seg--sm" role="radiogroup" aria-label="Change">
         <label><input type="radio" name="mode" value="add_tags" checked>add</label><label><input type="radio" name="mode" value="remove_tags">remove</label>
@@ -215,7 +215,7 @@
 {{if $d.MailOn}}<dialog class="pb-dialog" id="dash-email" aria-labelledby="dash-email-title">
   <form method="dialog" data-bulk-form="send_email">
     {{template "dash.dialoghead" (dict "id" "dash-email" "title" "Send link")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p>Each address gets one email: “{{$d.Sender}} shared <span data-subject></span> with you” and the <span data-count-noun>link</span>. Replies go to your verified address.</p>
       <div class="pb-field"><label class="pb-field__label" for="dash-email-to">to</label><span class="pb-input"><textarea id="dash-email-to" name="to" rows="3" required spellcheck="false" autocomplete="email" placeholder="ann@example.com" aria-describedby="dash-email-to-help"></textarea></span><span class="pb-field__help" id="dash-email-to-help">Up to 10 addresses, one per line or separated by commas.</span></div>
       {{template "dash.error"}}
@@ -227,7 +227,7 @@
 <dialog class="pb-dialog pb-dialog--sm" id="dash-delete" aria-labelledby="dash-delete-title">
   <form method="dialog" data-bulk-form="delete">
     {{template "dash.dialoghead" (dict "id" "dash-delete" "title" "Delete items?" "status" "down")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p data-delete-body>Their links stop working and their files are removed. Albums lose them. This cannot be undone.</p>
       {{template "dash.error"}}
     </div>
@@ -238,7 +238,7 @@
 <dialog class="pb-dialog pb-dialog--sm" id="album-new" aria-labelledby="album-new-title">
   <form method="dialog" data-album-new-form>
     {{template "dash.dialoghead" (dict "id" "album-new" "title" "New album")}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       {{template "pb.field" (dict "label" "title" "name" "title" "id" "album-new-name" "maxlength" 200 "placeholder" "Untitled" "autocomplete" "off")}}
       {{template "dash.error"}}
     </div>

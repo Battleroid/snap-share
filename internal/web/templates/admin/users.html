@@ -1,5 +1,5 @@
 {{define "content"}}{{$d := .Data}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Users" "meta" $d.Meta "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Users"))
      "actions" (list (dict "label" "New user" "icon" "plus" "href" "/admin/users/new" "primary" true)))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
@@ -11,10 +11,10 @@
       <span class="pb-input pb-input--sm app-grow">{{template "pb.icon" "search"}}<input type="search" name="q" value="{{$d.Q}}" placeholder="Search by username or email" aria-label="Search users"></span>
       <button class="pb-sr" type="submit">Search</button>
     </form>
-    <div class="pb-tablescroll">
+    <div class="pb-tablescroll" data-stack>
       <table class="pb-table">
         {{if $d.Rows}}<thead><tr>
-          <th>User</th><th class="app-hide-sm">Sign-in</th><th class="pb-num app-hide-sm">Items</th><th class="pb-num app-hide-sm">Storage</th><th class="app-hide-sm">Last sign-in</th>
+          <th>User</th><th>Sign-in</th><th class="pb-num">Items</th><th class="pb-num">Storage</th><th>Last sign-in</th>
           <th class="pb-cell-actions"><span class="pb-sr">Actions</span></th>
         </tr></thead>{{end}}
         <tbody>
@@ -24,14 +24,14 @@
               <span class="pb-person__name app-pname"><a class="pb-link pb-link--quiet" href="/admin/users/{{.ID}}">{{.Username}}</a>{{if .Self}}<span class="pb-person__meta">you</span>{{end}}{{if .Admin}}{{template "pb.badge" (dict "status" "info" "text" "admin")}}{{end}}{{if not .Active}}{{template "pb.badge" (dict "status" "paused" "text" "disabled")}}{{end}}</span>
               <span class="pb-person__meta">{{if .Email}}{{.Email}} {{if .Verified}}<span class="pb-status app-vmark" data-status="ok" title="verified"><span class="pb-icon" aria-hidden="true"></span><span class="pb-sr">verified</span></span>{{else}}<span class="pb-status app-vmark" data-status="warn" title="unverified"><span class="pb-icon" aria-hidden="true"></span><span class="pb-sr">unverified</span></span>{{end}}{{else}}no email{{end}}</span>
             </span></span></td>
-            <td class="app-hide-sm">{{if or .Passkeys .TOTP .SSO}}<span class="app-marks">
+            <td>{{if or .Passkeys .TOTP .SSO}}<span class="app-marks">
               {{if .Passkeys}}<span class="app-mark" title="{{.Passkeys}} {{plural .Passkeys "passkey" "passkeys"}}">{{template "pb.icon" "key"}}<small aria-hidden="true">{{.Passkeys}}</small><span class="pb-sr">{{.Passkeys}} {{plural .Passkeys "passkey" "passkeys"}}</span></span>{{end}}
               {{if .TOTP}}<span class="app-mark" title="authenticator app on · {{.RecoveryLeft}} recovery {{plural .RecoveryLeft "code" "codes"}} left">{{template "pb.icon" "shield"}}<span class="pb-sr">authenticator app on, {{.RecoveryLeft}} recovery {{plural .RecoveryLeft "code" "codes"}} left</span></span>{{end}}
               {{if .SSO}}<span class="app-mark" title="SSO linked">{{template "pb.icon" "link"}}<span class="pb-sr">SSO linked</span></span>{{end}}
             </span>{{else}}—{{end}}</td>
-            <td class="pb-num app-hide-sm">{{.Items}}</td>
-            <td class="pb-num pb-mono app-nowrap app-hide-sm">{{if .QuotaSet}}<span class="app-stor" title="{{.UsedHint}}">{{.Used}}<meter class="pb-meterbar app-cell-meter" min="0" max="100" low="70" high="90" optimum="0" value="{{.UsedPct}}" aria-label="{{.UsedHint}}"></meter></span>{{else}}<span title="{{.UsedHint}}">{{.Used}}</span>{{end}}</td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{template "pb.time" .LastLoginAt}}</td>
+            <td class="pb-num">{{.Items}}</td>
+            <td class="pb-num pb-mono app-nowrap">{{if .QuotaSet}}<span class="app-stor" title="{{.UsedHint}}">{{.Used}}<meter class="pb-meterbar app-cell-meter" min="0" max="100" low="70" high="90" optimum="0" value="{{.UsedPct}}" aria-label="{{.UsedHint}}"></meter></span>{{else}}<span title="{{.UsedHint}}">{{.Used}}</span>{{end}}</td>
+            <td class="pb-mono app-nowrap">{{template "pb.time" .LastLoginAt}}</td>
             <td class="pb-cell-actions">{{$back := dict "name" "back" "value" $d.Back}}{{template "row.actions" (dict "id" (print "user-" .ID) "name" .Username "items" (list
               (dict "label" "Edit" "icon" "settings" "href" (print "/admin/users/" .ID))
               (dict "label" "Reset password…" "icon" "key" "post" (print "/admin/users/" .ID "/reset") "fields" (list $back)

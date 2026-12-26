@@ -276,14 +276,14 @@ func TestPartialActions(t *testing.T) {
 
 	row := run("row.actions", d("id", "row-7", "name", "a.png", "inline", d("label", "Copy link to a.png", "copy", "https://x/a"),
 		"items", []any{
-			d("label", "Timeline", "href", "/t", "attrs", d("hx-get", "/t", "hx-target", "#dlg", "data-dialog-open", "dlg", "rel", "noreferrer")),
+			d("label", "Timeline", "href", "/t", "attrs", d("hx-get", "/t", "hx-target", "#dlg", "data-pb-open", "#dlg", "rel", "noreferrer")),
 			d("label", "Edit", "action", "edit"),
 			false,
 			d("label", "Burn", "post", "/burn", "fields", []any{d("name", "ref", "value", "7")}, "confirm", d("title", "Burn?")),
 		}))
 	for _, want := range []string{
 		`data-copy-value="https://x/a" aria-label="Copy link to a.png"`, `id="row-7-menu"`,
-		`<a class="pb-menu__item" role="menuitem" href="/t" data-dialog-open="dlg" hx-get="/t" hx-target="#dlg" rel="noreferrer">`,
+		`<a class="pb-menu__item" role="menuitem" href="/t" data-pb-open="#dlg" hx-get="/t" hx-target="#dlg" rel="noreferrer">`,
 		`data-row-action="edit"`, `<form method="post" action="/burn"><input type="hidden" name="ref" value="7">`,
 		`<hr class="pb-menu__sep">`,
 	} {

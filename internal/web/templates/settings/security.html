@@ -3,7 +3,7 @@
      is last. Two-factor lives in _partials/security-passkeys.html and
      security-totp.html. */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Security" "crumbs" (list (dict "label" "Settings" "href" "/settings/profile") (dict "label" "Security")))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
   {{with $d.Error}}{{template "pb.notice" (dict "status" "down" "title" .)}}{{end}}
@@ -18,7 +18,7 @@
     <div class="pb-settings__main">
 
       <section id="two-factor"><h2>Two-factor authentication</h2>
-        <div class="app-stack app-stack--sm">
+        <div class="pb-stack pb-stack--xs">
           {{if $d.NeedsSetup}}{{template "pb.notice" (dict "status" "warn" "title" "Set up two-factor authentication to continue." "body" "This site requires a passkey or an authenticator app for your account.")}}{{end}}
           {{with $d.NewCodes}}{{template "security.newcodes" .}}{{end}}
           <ul class="pb-list">
@@ -51,26 +51,21 @@
 
       {{if or $d.OIDCEnabled $d.Identities}}
       <section id="sso"><h2>Single sign-on</h2>
-        <div class="app-stack app-stack--sm">
+        <div class="pb-stack pb-stack--xs">
         {{if $d.Identities}}
         <div class="pb-tablewrap">
-          <div class="pb-tablescroll">
+          <div class="pb-tablescroll" data-stack>
             <table class="pb-table">
-              <thead><tr><th>Provider</th><th>Account</th><th class="app-hide-sm">Email</th><th class="app-hide-sm">Last used</th><th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>
+              <thead><tr><th>Provider</th><th>Account</th><th>Email</th><th>Last used</th><th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>
               <tbody>
               {{range $d.Identities}}
                 <tr>
                   <td class="pb-table__name app-nowrap">{{$d.OIDCName}}</td>
                   <td class="pb-mono app-nowrap">{{or .Username .Subject}}</td>
-                  <td class="pb-mono app-nowrap app-hide-sm">{{or .Email "—"}}</td>
-                  <td class="pb-mono app-nowrap app-hide-sm">{{template "pb.time" .LastLoginAt}}</td>
+                  <td class="pb-mono app-nowrap">{{or .Email "—"}}</td>
+                  <td class="pb-mono app-nowrap">{{template "pb.time" .LastLoginAt}}</td>
                   <td class="pb-cell-actions">
-                    {{if index $d.CanUnlink .ID}}<div class="app-row-actions">
-                      <button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" popovertarget="unlink-{{.ID}}-menu" aria-label="Actions for {{$d.OIDCName}} account">{{template "pb.icon" "more"}}</button>
-                      <div class="pb-menu app-menu" id="unlink-{{.ID}}-menu" popover data-align="end" aria-label="Actions for {{$d.OIDCName}} account">
-                        <button type="button" class="pb-menu__item pb-menu__item--danger" data-dialog-open="unlink-{{.ID}}" popovertarget="unlink-{{.ID}}-menu" popovertargetaction="hide">{{template "pb.icon" "trash"}}Unlink…</button>
-                      </div>
-                    </div>{{end}}
+                    {{if index $d.CanUnlink .ID}}{{template "row.actions" (dict "id" (print "unlink-" .ID) "name" (print $d.OIDCName " account") "items" (list (dict "label" "Unlink…" "icon" "trash" "danger" true "dialog" (print "unlink-" .ID))))}}{{end}}
                   </td>
                 </tr>
               {{end}}
@@ -88,7 +83,7 @@
         </dialog>
         {{end}}{{end}}
         {{else if not $d.NeedsSetup}}
-        <div><button class="pb-btn" type="button" data-dialog-open="sso-link">{{template "pb.icon" "link-external"}}Link {{$d.OIDCName}} account…</button></div>
+        <div><button class="pb-btn" type="button" data-pb-open="#sso-link">{{template "pb.icon" "link-external"}}Link {{$d.OIDCName}} account…</button></div>
         <dialog class="pb-dialog" id="sso-link" aria-labelledby="sso-link-title">
           <form method="post" action="/auth/oidc/start"><input type="hidden" name="link" value="1">
             {{template "dialog.head" (dict "title" (print "Link " $d.OIDCName " account") "id" "sso-link-title")}}
@@ -102,17 +97,17 @@
       {{end}}
 
       <section id="sessions"><h2>Sessions</h2>
-        <div class="app-stack app-stack--sm">
+        <div class="pb-stack pb-stack--xs">
           <div class="pb-tablewrap">
-            <div class="pb-tablescroll">
+            <div class="pb-tablescroll" data-stack>
               <table class="pb-table">
-                <thead><tr><th>Device</th><th class="app-hide-sm">Last active</th><th class="app-hide-sm">Signed in</th><th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>
+                <thead><tr><th>Device</th><th>Last active</th><th>Signed in</th><th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>
                 <tbody>
                 {{range $d.Sessions}}
                   <tr>
                     <td class="app-cell-fill"><span class="pb-person__name app-line pb-truncate" title="{{.Device}}">{{.Device}}</span><span class="pb-person__meta app-meta-row"><span class="pb-truncate" title="{{or .IP "—"}}">{{or .IP "—"}}</span>{{if .Current}}{{template "pb.status" (dict "status" "ok" "text" "this device")}}{{end}}</span></td>
-                    <td class="pb-mono app-nowrap app-hide-sm">{{template "pb.time" .LastSeen}}</td>
-                    <td class="pb-mono app-nowrap app-hide-sm">{{template "pb.time" .CreatedAt}}</td>
+                    <td class="pb-mono app-nowrap">{{template "pb.time" .LastSeen}}</td>
+                    <td class="pb-mono app-nowrap">{{template "pb.time" .CreatedAt}}</td>
                     <td class="pb-cell-actions">{{if not .Current}}<form method="post" action="/settings/security/sessions/{{.ID}}/revoke"><button class="pb-btn pb-btn--ghost pb-btn--sm" type="submit">Sign out</button></form>{{end}}</td>
                   </tr>
                 {{else}}

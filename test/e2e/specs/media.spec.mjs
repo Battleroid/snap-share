@@ -90,6 +90,20 @@ test("hovering a recent video plays its teaser over the poster", async ({ page }
   expect(errors).toEqual([]);
 });
 
+test("focusing a tile's link plays its teaser", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const { slug } = await uploadClip(page);
+  await page.goto("/dashboard?view=grid");
+  const tile = page.locator(`.pb-media[data-teaser$="/${slug}/preview"]`);
+  await page.mouse.move(0, 0);
+  // Tab from the control before the link, so the browser shows keyboard focus.
+  await tile.locator('a:not([tabindex="-1"])').first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(tile.locator("video.pb-teaser__video")).toHaveAttribute("data-state", "on", { timeout: 10_000 });
+});
+
 test("the teaser plays under reduced motion, without the fade", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);

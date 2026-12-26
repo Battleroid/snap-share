@@ -1,5 +1,5 @@
 {{define "content"}}{{$d := .Data}}{{$u := $d.U}}{{$mfa := and (or $u.MFA $u.RecoveryLeft) (not $u.Self)}}
-<section class="app-page">
+<section class="pb-stack">
   {{$back := list (dict "name" "back" "value" $d.Back)}}
   {{template "page.head" (dict "title" $u.Username "badge" (and (not $u.Active) (dict "status" $u.StatusBadge "text" $u.Status)) "note" (and $u.Self "you")
      "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Users" "href" "/admin/users") (dict "label" $u.Username))
@@ -8,7 +8,7 @@
               "confirm" (dict "title" (print "Reset password for " $u.Username "?") "body" "Makes a link to set a new password, valid once for 24 hours. It is emailed to them when possible, otherwise shown once for you to pass on." "action" "Reset password" "reversible" true))
        (and $mfa (dict "label" "Reset two-factor…" "icon" "unlock" "small" true "dialog" "reset-mfa"))
        (or (and $u.Active (dict "label" "Disable user" "icon" "lock" "small" true "post" (print "/admin/users/" $u.ID "/status") "fields" $back "name" "status" "value" "disabled"
-              "confirm" (dict "title" (print "Disable " $u.Username "?") "body" (print $u.Username " is signed out everywhere and can't sign in or use API keys until enabled again.") "action" "Disable user" "reversible" true)))
+              "confirm" (dict "title" (print "Disable " $u.Username "?") "body" (print $u.Username " is signed out everywhere and their API keys are revoked. Enabling them again does not bring the keys back.") "action" "Disable user" "reversible" true)))
            (dict "label" "Enable" "icon" "unlock" "small" true "post" (print "/admin/users/" $u.ID "/status") "fields" (list (dict "name" "back" "value" $d.Back) (dict "name" "status" "value" "active"))))
        (dict "label" "Delete…" "icon" "trash" "small" true "danger" true "dialog" "delete-user")))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}

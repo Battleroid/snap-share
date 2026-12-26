@@ -5,7 +5,7 @@ This guide is for AI agents designing or building screens with Patchbay. It tell
 ## How to use it
 
 1. **Find the job, not the widget.** Look up what the person needs to do in the decision sections below. Each answer names one component and the one it is most often confused with.
-2. **Read the component's README** (`components/<Name>/README.md`) for markup, states, keys and events, then **copy the markup from `components/<Name>/example.html`**. Don't write `pb-` markup from memory, and never invent a `pb-` class.
+2. **Read the component's README** (`components/<Name>/README.md`) for markup, states, keys and events, then **copy the markup from `components/<Name>/example.html`**. Don't write `pb-` markup from memory, and never invent a `pb-` class. Leave out the `pb-demo-*` classes: they lay out the example page, live only in `demo.css` and do nothing in an app.
 3. **If nothing here fits, say so.** Compose existing components first. Only design something new if no combination works, and flag it as new rather than presenting it as part of the kit.
 
 Rules that hold everywhere (see DESIGN.md for the full guide):
@@ -16,6 +16,7 @@ Rules that hold everywhere (see DESIGN.md for the full guide):
 - Tokens only (`var(--accent)`, `var(--space-6)`), never raw hex or px.
 - Sentence case for titles and buttons, lowercase for badge and pill words, mono for hosts, paths, sizes and times. No emoji.
 - One edge (`soft` or `hard`) and one density per view.
+- Components never touch. Every column of components is a Stack (`pb-stack`) or sits in a container that spaces its children; see [Space between components](#space-between-components).
 
 ## 1. Start with the frame
 
@@ -34,6 +35,22 @@ Rules that hold everywhere (see DESIGN.md for the full guide):
 | An email the app sends | AlertEmail (`email/alert.html`) | anything else in the kit; email needs its own inline styles |
 
 Inside AppShell a page is `pb-pagehead` (Breadcrumbs, title, description) then `pb-layout` (content plus a 300px aside). Every app page gets a SkipLink, the AppIcons head snippet, and a ThemeSwitch in the header tools.
+
+### Space between components
+
+Two components never touch. A notice touching the table it's about, a toolbar touching its table or two forms touching are always a missing Stack. The page column (`pb-shell__inner`) already puts `space-6` between its children. Anywhere else, wrap the column in a `pb-stack` and pick the gap by how the neighbors relate:
+
+| Neighbors | Use | Gap |
+| --- | --- | --- |
+| A label, caption, legend or line of text and the thing it describes | `pb-stack pb-stack--xs` | 8px |
+| Parts of one task: fields, a dialog body, a message and the component it's about | `pb-stack pb-stack--sm` (or `pb-form` for fields) | 16px |
+| Components in a page, section or panel: notices, toolbars, tables, cards, pagination | `pb-stack` | 24px |
+| Sections of a page | `pb-stack pb-stack--lg` | 32px |
+
+- These already space their children, so they need no stack: `pb-shell__inner`, `pb-form`, `pb-fieldset`, `pb-dash`, `pb-layout__aside`, `pb-settings__main`, `pb-auth__card`, `pb-choices`.
+- These don't, so give them a stack when they hold more than one thing: `pb-layout`'s main column (one element, usually a `pb-stack`), `pb-dialog__body` (`pb-dialog__body pb-stack pb-stack--sm`, or a `pb-form` inside), `pb-notice__body`, `pb-card` and a plain `section` or `div`.
+- Feedback that appears later goes in the stack from the start: put the notice, or an empty container for `pbNoticeInto`, right before the thing it's about, marked `hidden`. Never insert it next to a component with `before()`, `after()` or `prepend()` outside a stack.
+- Space only with the stack's gap: no `margin` on components, no `<br>`, no inline `style`.
 
 ## 2. Getting around
 
@@ -119,7 +136,8 @@ Pick by the kind of choice, then by count:
 | A gallery that opens full screen | ImageViewer | Media cards |
 | Play video or audio | MediaPlayer, never native `controls` | `<video controls>` |
 | One shared item (media, title, meta, actions) | Media | a Card you assemble |
-| Many videos with thumbnails | MediaList | FileBrowser |
+| A shared collection's items as rows: videos, photos, files | MediaList (compact for long lists) | FileBrowser, Media tiles in a list |
+| Albums, projects or boards to pick from | CollectionCard in a `pb-collgrid` | Media cards, outline Cards you assemble |
 | Media still processing, or a hover teaser | MediaState | a bare skeleton |
 | A list and a preview pane, or editor and output | Resizable | a fixed two-column grid |
 
@@ -130,7 +148,8 @@ Pick by who caused it and when:
 | What happened | Use | Not |
 | --- | --- | --- |
 | The result of the person's own action (with Undo) | Toast | Notice |
-| A problem on this page or in this form | Notice | Toast |
+| A problem on this page or in this form | Notice, in the stack right before what it's about | Toast |
+| A value they must copy or act on now, after their own action (a token shown once) | Notice holding the value, right before the list it was added to | Toast, which disappears |
 | Something that happened while they were away | Notifications (bell and inbox) | Toast, Timeline |
 | App-wide: maintenance, offline, a full pool, an update | SiteBanner (one at a time) | Notice |
 | The whole system's state on a status page | StatusPage's banner | SiteBanner |
@@ -201,6 +220,7 @@ Pick by who caused it and when:
 
 | Need | Use | Not |
 | --- | --- | --- |
+| Space between stacked components | Stack (`pb-stack`, gap by how related they are) | margins, `<br>`, inline styles, `pb-demo-*` classes |
 | A base surface | Card (`pb-card--outline` if it's picked or opened) | nested Cards |
 | Optional detail, advanced settings, FAQs | Disclosure (`<details>`) | hidden required fields |
 | Progress through a fixed sequence (setup, restore) | Steps (under six) | Tabs |
@@ -225,13 +245,16 @@ Pick by who caused it and when:
 - **DropZone or AvatarEditor:** files to upload, or one profile photo to crop.
 - **SettingsPage or ProfilePage:** the instance, or one person.
 - **Combobox or TagInput:** one value or many.
+- **CollectionCard, Media tile or MediaList:** CollectionCard is a folder-like thing you open (album, project, board), a Media tile is one file in a grid, and MediaList is the same items as rows, with room for more detail.
+- **MediaList or FileBrowser:** MediaList shows what's in a shared collection; FileBrowser is for a folder you rename, move and sort.
 
 ## Recipes
 
 - **A settings screen:** SettingsPage; one `section` per topic with a Fieldset; Switches for instant settings, a `form[data-section]` with Save and Discard for the rest; the danger zone last behind a type-to-confirm Dialog.
-- **A filterable list:** DataTable with a `pb-toolbar` holding a QueryFilter (or Segmented for a few states), BulkActions for selected rows, Pagination below, EmptyState for no matches.
+- **A filterable list:** DataTable with a `pb-toolbar` holding a QueryFilter (or Segmented for a few states), BulkActions for selected rows, Pagination below, EmptyState for no matches. Toolbar, table and pagination sit in the page column or a `pb-stack`.
+- **Feedback after an action** (a failed save, a token shown once): a `pb-stack--sm` holding a hidden notice slot and the thing it's about, in that order. Fill the slot with `pbNoticeInto` or unhide the notice. A Toast is for results that need no follow-up.
 - **A dashboard:** Dashboard grid; up to four StatTiles, then the main Chart with a TimeRange in the page header, then Gauges and StorageBar, then a Timeline and the service list.
-- **Sharing files:** DropZone (with its upload settings) feeding an UploadQueue, ShareDialog for the link's terms, Media or MediaList for what's shared.
+- **Sharing files:** DropZone (with its upload settings) feeding an UploadQueue, ShareDialog for the link's terms, Media or MediaList for what's shared, CollectionCard for the list of shares.
 - **A file manager:** Resizable split with FileBrowser and FilePreview; Toast with Undo after a delete.
 - **An account page:** ProfilePage with AvatarEditor for the photo, a section form for the profile, session rows with sign-out.
 
@@ -254,6 +277,7 @@ Pick by who caused it and when:
 | Button | triggering an action | navigation (Link) |
 | ButtonGroup | related actions on one object; `pb-toolbar` rows | exclusive choices (Segmented) |
 | Card | the base surface; outline for pickable panels | nesting more than one level |
+| CollectionCard | albums, projects and boards in a grid, each with a cover and snippet | single files (Media, MediaList) |
 | Chart | lines over time | categories (BarChart) |
 | ChartGround | charts on a ground with ranges and limits | more than one ink chart per page |
 | Checkbox | independent options saved with a form | instant settings (Switch) |
@@ -282,7 +306,7 @@ Pick by who caused it and when:
 | EmptyState | empty lists, no matches, failed pages | loading (Loading) |
 | ErrorSummary | listing a form's errors at the top | forms of one or two fields |
 | EventCalendar | scheduled work by day | past events (Timeline) |
-| FileBrowser | browsing a folder's files | many videos (MediaList) |
+| FileBrowser | browsing and managing a folder's files | a shared collection (MediaList) |
 | FilePreview | previewing the selected file beside the browser | a modal preview |
 | Fieldset | a form section with its own Save and Discard | actions floating below the form |
 | Flow | directed diagrams: which way things move | undirected topology (Diagram) |
@@ -300,8 +324,8 @@ Pick by who caused it and when:
 | LogExplorer | logs from many labeled streams | one service's log (LogViewer) |
 | LogViewer | one service's live log | labeled streams (LogExplorer), one command (Terminal) |
 | MarkdownEditor | formatted notes, descriptions, comments | code (CodeArea) |
-| Media | one shared item with actions | many videos (MediaList) |
-| MediaList | browsing many videos | mixed files (FileBrowser) |
+| Media | one shared item with actions | many items (MediaList) |
+| MediaList | a collection's videos, photos and files as rows | a folder you manage (FileBrowser) |
 | MediaPlayer | all video and audio playback | native `controls` |
 | MediaState | media still processing; hover teasers | the only signal on touch devices |
 | Menu | a popover list of actions | exclusive choices (Segmented) |
@@ -336,6 +360,7 @@ Pick by who caused it and when:
 | SkipLink | jumping past the header by keyboard | nothing; every app page needs one |
 | Sortable | reordering items, with a keyboard path | drag-only reordering |
 | Sparkline | a trend beside a number | showing values (print the number) |
+| Stack | space between stacked components, by how related they are | margins, `<br>` or inline styles |
 | StatTile | a headline metric with its history | more than one hero per page |
 | StatusPage | a public status page with uptime and incidents | internal dashboards (Dashboard) |
 | Steps | progress through a fixed sequence | more than six steps, view switching (Tabs) |

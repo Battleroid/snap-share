@@ -6,7 +6,28 @@
 - Settings layout: two panels in one section (a photo above a form) keep the `space-6` card gap instead of touching.
 - README: rewritten as an overview (what it is, quick start, components grouped as in the demo, theming, scripting, CSP), with the hook and export lists folded away. The design guide moved to `DESIGN.md`, in plainer words; no rule changed.
 - `COMPONENT-GUIDE.md` (new): which component to use for each job, with the one it's most often confused with, for AI agents designing with the kit. The build fails if a component is missing from its index. `CLAUDE.md` (new): how the repo is built and tested, and how to add or remove a component.
+- **CollectionCard** (new): a tile for an album, project or board in a `pb-collgrid`. It has a cover (one image, a mosaic of up to four with a "+20" cell, a sticky-note board stand-in, or empty), a title link that opens the card from anywhere, a two-line snippet, a meta line, an optional people stack and a menu. `aria-current` on the link outlines the current card; `pb-coll--new` is the "New collection" tile.
+- **MediaList** now takes mixed items as well as videos:
+  - Photos: the image with no play overlay.
+  - Files: `pb-mitem__thumb--file` with a type tile whose top edge is colored by `data-kind`.
+  - Nested collections: `pb-mitem__thumb--mosaic`.
+  - File names: `pb-mitem__name` with a stem and an extension. Compact rows cut the middle of a long name and keep the `.zip`.
+- Demo: a table of contents follows the scroll beside the specimens, marking the current section, with a filter (Enter jumps to the first match). On narrower screens it opens from a Contents button in the top bar. Every band and specimen heading is now a link to itself.
 - Time-series chart: `"xFormat": "date"` in the JSON formats axis ticks (a tick every whole number of days, each under its point) and the tooltip heading as a UTC date with no time of day, for daily series.
+
+- **Stack** (new): `pb-stack` puts space between components that sit one above the other, sized by how related they are: `--xs` 8px (a label or legend and its thing), `--sm` 16px (the parts of one task), the default 24px (components in a page or panel) and `--lg` 32px (sections). Compact density tightens each gap one step. Hidden children take no space.
+- AppShell's page column (`pb-shell__inner`) is now a stack. Its children get `space-6` between them (paragraphs, headings, lists and forms drop their browser margins), so a page header, notice, toolbar, table and pagination no longer touch. Pages that spaced these themselves may see larger gaps.
+- `pbNoticeInto` shows a `hidden` container when it fills it, and hides it again after the notice is dismissed and focus moves on, so an empty notice slot in a stack takes no space.
+- Spacing that only `demo.css` supplied, so copied markup lost it:
+  - ApiTokens: the new-token notice touched the table, and its text touched the CopyField. The dialog's fields touched.
+  - ShareDialog and SessionTimeout dialog bodies.
+  - StatusPage's page rhythm, and Fieldset's stacked section forms.
+  - Labels, legends and notes in about 20 more examples.
+
+  These now use Stack, or patchbay.css spaces them itself: a chart's title and legend, a radio group's legend, the inline action sheet and FilePreview's actions. ShareDialog's invite error is a `pb-field__error`.
+- Guide and checks: `COMPONENT-GUIDE.md` has a "Space between components" section (which gap for which neighbors, which containers already space their children, where feedback goes), and DESIGN.md's Layout states the rule. The build stops when a `pb-demo-*` class gives a kit element its margin or gap. `tests/k-spacing.spec.mjs` loads the examples without `demo.css` and fails if stacked components touch.
+- Time-series chart: a zoomed chart no longer draws its lines and areas outside the plot. The crosshair and tooltip read only points inside the range, and a drag over fewer than two points no longer zooms to an empty chart.
+- Media grid: `.pb-mediagrid` honors `--tile-min` again. A second rule had capped tiles at 220px; tiles now share the full row.
 
 ### Breaking (see the migration table below)
 - **Fields:** `div.pb-field` > `label.pb-field__label[for]` + the control with `aria-describedby` (help, error) replaces `label.pb-field` wrapping everything, which made help and error text part of the control's name. Errors are `.pb-field__error#…-error` plus `aria-invalid` on the control; `[data-invalid]` / `:has([aria-invalid=true])` style it. Several controls under one label: `div.pb-field[role=group][aria-labelledby]`.

@@ -46,12 +46,12 @@ func TestDashboardAddToMode(t *testing.T) {
 
 	// The Albums view offers New album, in the head and when there are none.
 	_, albums := e.do("GET", "/dashboard?type=album", nil, as("ann"))
-	if !containsAll(albums, `data-head-action="albums"`, `data-dialog-open="album-new"`, `id="album-new"`) {
+	if !containsAll(albums, `data-head-action="albums"`, `data-pb-open="#album-new"`, `id="album-new"`) {
 		t.Error("albums view without New album")
 	}
 	e.user("cy", 3, true)
 	_, empty := e.do("GET", "/dashboard?type=album", nil, as("cy"))
-	if !containsAll(empty, "No albums yet", `data-dialog-open="album-new"`) || strings.Contains(empty, "Go to Items") {
+	if !containsAll(empty, "No albums yet", `data-pb-open="#album-new"`) || strings.Contains(empty, "Go to Items") {
 		t.Error("empty albums state does not lead to New album")
 	}
 }

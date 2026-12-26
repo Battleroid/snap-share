@@ -9,7 +9,7 @@
      The tile is media.tile's markup with the viewer link and the owner's tools added. */}}
 {{define "head"}}{{template "share.embed" .}}{{end}}
 {{define "content"}}{{$v := .Data}}
-<div class="app-page app-album" data-album="{{$v.Album.ID}}">
+<div class="pb-stack app-album" data-album="{{$v.Album.ID}}">
   <article class="pb-card app-album-head">
     {{if eq (len $v.Cover) 3}}<div class="pb-media__frame pb-media__frame--grid app-album-cover">{{range $v.Cover}}<img src="{{.}}" alt="" loading="lazy">{{end}}{{if gt $v.More 0}}<span class="pb-media__more">+{{$v.More}}</span>{{end}}</div>
     {{else if $v.Cover}}<div class="pb-media__frame app-album-cover"><img src="{{index $v.Cover 0}}" alt="" loading="lazy"></div>{{end}}
@@ -24,7 +24,7 @@
 
   {{if $v.Drop}}
   {{/* Files dropped anywhere on the page (or browsed) upload with the owner's defaults and join the album (js/album.js). */}}
-  <div class="app-stack" data-album-upload>
+  <div class="pb-stack pb-stack--sm" data-album-upload>
     <label class="pb-drop pb-drop--slim" data-drop data-max="{{$v.MaxUpload}}" data-blocked="{{$v.Blocked}}"><input type="file" multiple>
       <span class="pb-icon pb-icon--upload pb-drop__icon" aria-hidden="true"></span>
       <span class="pb-drop__title">Drop files to add them</span>
@@ -40,7 +40,7 @@
   {{end}}
 
   {{if or $v.Cards $v.Drop}}{{/* The owner's empty album has the (hidden) list too, for the first files dropped on it. */}}
-  <div class="app-stack" data-album-body{{if not $v.Cards}} hidden{{end}}>
+  <div class="pb-stack pb-stack--sm" data-album-body{{if not $v.Cards}} hidden{{end}}>
     {{/* The bar (js/album-view.js shows it): the order (js/album-sort.js) and Grid | List. A visitor's choices go in the URL (?sort=, ?view=); the owner's are the album's defaults. */}}
     <div class="pb-toolbar app-album-bar" hidden data-album-view data-album-view-default="{{$v.Default}}"{{if $v.Owner}} data-album-view-save="/api/v1/albums/{{$v.Album.ID}}/view"{{end}}>
       <div class="app-album-sort" data-album-sort="{{$v.Sort.Current}}" data-album-sort-default="{{$v.Sort.Default}}"{{if $v.Owner}} data-album-sort-save="/api/v1/albums/{{$v.Album.ID}}/sort"{{end}}>

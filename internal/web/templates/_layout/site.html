@@ -15,7 +15,7 @@ sign-in page itself).
     {{else if and (ne .Path "/login") (ne .Path "/")}}<a class="pb-btn pb-sitehead__keep" href="/login">Sign in</a>{{end}}
   </div>
 </div></header>
-<main class="app-site" id="main" tabindex="-1">
+<main class="app-site pb-stack" id="main" tabindex="-1">
 {{template "layout.banner" .}}
 {{template "content" .}}
 </main>{{end}}

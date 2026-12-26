@@ -5,6 +5,7 @@ Fieldset groups a form section under a legend, and the section's actions always 
 - Consumer provides: `form.pb-form` > `fieldset.pb-fieldset` (with `legend`, optional `p.pb-fieldset__desc`) holding `.pb-field`s (`div.pb-field` > `label.pb-field__label[for]`, the control with `aria-describedby` for its help and error, `.pb-field__help`; see TextInput), `.pb-form__row` for side-by-side fields and `output.pb-output` for computed values.
 - One field and one action (role, name, toggle with save): `.pb-inline` puts the field and its button on one row, the button bottom-aligned with the input; help text goes after the row.
 - Several fields: end the fieldset with `.pb-fieldset__foot`, a `surface-sunk` strip across the bottom of the panel: `.pb-foot__status` on the left, then ghost Discard (`type=reset`) and the primary Save on the right.
+- Several section forms in a row go in a `pb-stack` (or the settings page's `pb-settings__main`), so they never touch.
 - Script: `form[data-section]` (or a container holding one form). On bind it snapshots every control's value, named or not.
 - Card sections (danger zone, summaries) use `.pb-card__foot` the same way.
 

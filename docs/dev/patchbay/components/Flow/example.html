@@ -5,7 +5,7 @@
 <style>body{margin:0;padding:32px}</style></head>
 <body class="pb">
 <!-- Set data-edge="hard" on <html> for the hard variant. pb-theme-boot.js picks the theme: the saved choice, else data-theme-default, else the system. -->
-<div class="pb-demo-overflow-x-auto"><div class="pb-diagram pb-demo-height-270-min-width-600" data-flow>
+<div class="pb-stack pb-stack--xs"><div class="pb-demo-overflow-x-auto"><div class="pb-diagram pb-demo-height-270-min-width-600" data-flow>
   <svg></svg>
   <div class="pb-node pb-demo-left-0-top-40" data-id="cl"><span class="pb-icon pb-icon--cloud"></span><span><span class="pb-node__name">Client</span><span class="pb-node__host">browser</span></span></div>
   <div class="pb-node pb-demo-flow-1" data-role="edge" data-id="px"><span class="pb-icon pb-icon--lock"></span><span><span class="pb-node__name">Caddy</span><span class="pb-node__host">:443 → :80</span></span></div>
@@ -14,7 +14,7 @@
   <div class="pb-node pb-demo-flow-3" data-id="bk"><span class="pb-icon pb-icon--refresh"></span><span><span class="pb-node__name">restic</span><span class="pb-node__host">nightly 03:00</span></span></div>
   <div class="pb-node pb-demo-right-0-top-190" data-id="b2" data-status="down"><span class="pb-icon pb-icon--cloud"></span><span><span class="pb-node__name">Offsite</span><span class="pb-node__host">b2 bucket</span></span><span class="pb-dot" data-status="down"></span></div>
 </div></div>
-<div class="pb-legend pb-demo-margin-top-12"><span><i data-vars="--c:var(--accent)"></i>request path</span><span><i class="pb-dashed" data-vars="--c:var(--ink-muted)"></i>scheduled</span><span><i class="pb-dashed" data-vars="--c:var(--down)"></i>failing</span></div>
+<div class="pb-legend"><span><i data-vars="--c:var(--accent)"></i>request path</span><span><i class="pb-dashed" data-vars="--c:var(--ink-muted)"></i>scheduled</span><span><i class="pb-dashed" data-vars="--c:var(--down)"></i>failing</span></div></div>
 <script>
 /* Patchbay core: escaping, CSP-safe styling, delegated document listeners, placement, and the pbInit() hook registry. */
 function pbEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
