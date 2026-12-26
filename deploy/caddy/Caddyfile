@@ -1,8 +1,28 @@
 # Caddy config for deploy/compose.yml. Reload after editing:
 #   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+
+# Log lines without secret ids, signed URL parameters, zip and upload-link
+# tokens or the X-Snap-* headers. Caddy already drops Authorization and Cookie
+# values.
+(redacted) {
+	format filter {
+		request>uri regexp "(?i)^(/s/|/api/v1/secrets/|/dashboard/secrets/|/api/v1/zip/|/api/v1/upload-links/)[^?]*|(\?|%23).*$" "${1}${2}REDACTED"
+		request>headers>X-Snap-Password delete
+		request>headers>X-Snap-Ticket delete
+		request>headers>X-Snap-Upload-Token delete
+		resp_headers>Location delete
+	}
+}
+
 {
 	# Address for certificate expiry notices (optional):
 	# email you@example.com
+
+	# Caddy's own log: a request that fails while snap is down is written here
+	# too, with its path.
+	log {
+		import redacted
+	}
 }
 
 # The app and, when SNAP_RAW_DOMAIN is set, the raw content origin. Caddy gets a
@@ -20,15 +40,7 @@
 	# Streams request bodies to snap without buffering and without a time limit.
 	reverse_proxy snap:8080
 
-	# Access log without secret ids, signed URL parameters, zip tokens or the
-	# X-Snap-* headers. Caddy already drops Authorization and Cookie values.
 	log {
-		format filter {
-			request>uri regexp "(?i)^(/s/|/api/v1/secrets/|/api/v1/zip/)[^?]*|(\?|%23).*$" "${1}${2}REDACTED"
-			request>headers>X-Snap-Password delete
-			request>headers>X-Snap-Ticket delete
-			request>headers>X-Snap-Upload-Token delete
-			resp_headers>Location delete
-		}
+		import redacted
 	}
 }

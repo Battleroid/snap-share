@@ -64,7 +64,7 @@ share.example.com, raw.example.net {
 }
 ```
 
-The proxy's access log is the easiest place to leak a secret. snap's own log never carries a path or query string, but a proxy's default one does: nginx's `access_log` records the request line, which includes secret ids (`/s/...`) and signed-URL parameters. Turn the access log off for these names, or filter it as `deploy/caddy/Caddyfile` does.
+The proxy's access log is the easiest place to leak a secret. snap's own log never carries a path or query string, but a proxy's default one does: nginx's `access_log` records the request line, which includes secret ids (`/s/...`), one-time upload links (`/api/v1/upload-links/...`) and signed-URL parameters. Turn the access log off for these names, or filter it as `deploy/caddy/Caddyfile` does.
 
 ## Metrics with Prometheus
 
