@@ -81,7 +81,14 @@ type composerView struct {
 	Expiries   []map[string]any
 	Visibility []map[string]any
 	Recent     []recentRow
+	Albums     []albumOption // the user's albums, newest first: where uploads can go
 	Verified   bool
+}
+
+// albumOption is an album in the "N files uploaded" prompt.
+type albumOption struct {
+	Value int64
+	Label string
 }
 
 // DropLimits is what a drop zone checks before it sends a file: the user's
@@ -111,10 +118,18 @@ func (s *Service) Home(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	albums, err := SelectItems(ctx, s.d.DB.R, `owner_id = ? AND kind = 'album'`, `ORDER BY created_at DESC, id DESC`, p.UserID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	v := composerView{
 		Prefs: prefs, MaxUpload: max, PartSize: PartSize, Blocked: blocked,
 		Host: s.d.Cfg.PublicURL.Host, Languages: render.Languages(), Expiries: expiryOptions(), Visibility: visibilityOptions,
 		Recent: s.rows(ctx, recent), Verified: p.EmailVerified,
+	}
+	for _, al := range albums {
+		v.Albums = append(v.Albums, albumOption{Value: al.ID, Label: al.Name()})
 	}
 	scripts := []string{"js/upload.js", "js/composer.js"}
 	if len(v.Recent) == 0 {

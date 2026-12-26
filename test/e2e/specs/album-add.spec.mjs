@@ -80,6 +80,7 @@ test("files dropped on an empty album upload and join it in order, then more by 
   await expect(names(page)).toHaveCount(4);
 
   // A tile added without a reload works like the others: its menu, and moving it.
+  await page.getByRole("button", { name: "Rearrange" }).click();
   const last = page.locator("[data-member]").last();
   await last.getByRole("button", { name: /^Actions for/ }).click();
   await page.getByRole("menuitem", { name: "Move earlier" }).click();

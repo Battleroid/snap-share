@@ -42,9 +42,9 @@ Actions on a selection:
 
 ## Albums
 
-**Albums** (the Albums type) starts with **New album**: a dialog asks for a title, creates an empty album and opens its page. An empty album's **Add items** opens Items in add-to mode (`/dashboard?add_to=<album id>`): the bulk bar's primary action reads **Add to ‹album title›** and puts the selection in that album (items that are albums, or already in it, are skipped, and the toast says how many). The mode follows the search and filters; **Clear selection** keeps it, and the Items link in the sidebar leaves it. An id that is not one of your own albums is ignored.
+**Albums** (the Albums type) starts with **New album**: a dialog asks for a title, creates an empty album and opens its page. **Add items** on your album's page opens Items in add-to mode (`/dashboard?add_to=<album id>`): the bulk bar's primary action reads **Add to ‹album title›** and puts the selection in that album (items that are albums, or already in it, are skipped, and the toast says how many). The mode follows the search and filters; **Clear selection** keeps it, and the Items link in the sidebar leaves it. An id that is not one of your own albums is ignored.
 
-On your own album page, drop files anywhere, or browse from the bar above the items: they upload with your default expiry, visibility and naming, and join the end of the album in the order you picked them. The bar shows each file's progress, with Cancel and Retry; files join once the last one is up. If the album refuses them they stay in Items, and a notice says so.
+On your own album page, drop files anywhere, or browse from the bar above the items: they upload with your default expiry, visibility and naming, and join the end of the album in the order you picked them. Pasting an image does the same. The bar shows each file's progress, with Cancel and Retry. Each file joins as soon as it is up, so leaving the page loses only the ones still going. A file the album refuses stays in Items, and a notice says so.
 
 To add one item you have already shared, use **Add to album** in its row's menu or on its page (**Manage** on the share page).
 
@@ -74,7 +74,11 @@ An album is a shared page with a gallery of your items, in an order you choose. 
 - The album page shows each visitor only the items they could open on their own: unlisted items, and password-protected items that visitor has already unlocked. Private and expired items are hidden. You see every item, marked when others cannot see it (private, password or expired).
 - An album's password protects the album page, not its items; an expired or private album is gone for others while its items keep working.
 
-Images, videos and audio open in a viewer on the album page: arrow keys or a swipe move between them, Escape closes it. Any other file links to its own page and has a Download button on its tile. On your own album page you can move items earlier or later, or take them out; Manage opens the dashboard filtered to the album.
+Images, videos and audio open in a viewer on the album page: arrow keys or a swipe move between them, Escape closes it. Any other file links to its own page and has a Download button on its tile. On your own album page a tile's menu renames the item or takes it out; Manage opens the dashboard filtered to the album.
+
+**Order.** The page shows items in your custom order, or by date added, date created, name, kind or size, each ascending or descending. On your own album page your choice is the order visitors start in; a visitor's own choice puts `?sort=` in the address (`?sort=name-desc`) and changes nothing for others. Sorting is for the page only: the cover, link previews and the API keep the custom order. New files take their place in the order shown, and go last in the custom order.
+
+**Rearrange** changes the custom order. It switches the album to that order (for visitors too) and puts a drag handle on each tile and **Move earlier** and **Move later** in its menu; each move is saved at once. **Done** takes them away.
 
 The album page shows its items as tiles or as a list, one row each with the whole name. Visitors start in the album's view and can switch for themselves; the switch puts `?view=list` in the address, so a reload or a shared link keeps it. On your own album page the switch sets the view visitors start in.
 

@@ -82,7 +82,7 @@ test("an album of zips: a tile opens the zip's page, not the viewer, and Downloa
   expect(download.suggestedFilename()).toBe(`${t}-one.zip`);
 });
 
-test("album tiles share the row out, and the drag handle shows on hover and focus", async ({ browser }) => {
+test("album tiles share the row out, and the drag handles show only while rearranging", async ({ browser }) => {
   const page = await signedIn(browser);
   const t = tag();
   const ids = [];
@@ -99,15 +99,13 @@ test("album tiles share the row out, and the drag handle shows on hover and focu
   expect(row.length).toBeGreaterThan(1);
   expect(grid.x + grid.width - right).toBeLessThan(2);
 
-  const handle = tiles.nth(1).getByRole("button", { name: /^Reorder/ });
-  const opacity = () => handle.evaluate((el) => getComputedStyle(el).opacity);
-  await page.mouse.move(0, 0);
-  await expect.poll(opacity).toBe("0");
-  await tiles.nth(1).hover();
-  await expect.poll(opacity).toBe("1");
-  await page.mouse.move(0, 0);
-  await handle.focus();
-  await expect.poll(opacity).toBe("1");
+  const handles = page.getByRole("button", { name: /^Reorder/ });
+  await expect(handles).toHaveCount(0);
+  await page.getByRole("button", { name: "Rearrange" }).click();
+  await expect(handles).toHaveCount(ids.length);
+  await expect(handles.nth(1)).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(handles).toHaveCount(0);
 });
 
 test("the item page renames a title and a file name in place", async ({ browser }) => {
@@ -207,7 +205,6 @@ test("the album page renames the album and a tile in place", async ({ browser })
   await page.keyboard.type(`${t}-photos`);
   await page.keyboard.press("Enter");
   await expect(page.locator(".pb-toast", { hasText: `Renamed to ${t}-photos.zip` })).toBeVisible();
-  await expect(tile.getByRole("button", { name: `Reorder ${t}-photos.zip` })).toBeAttached();
   await expect(tile.getByRole("link", { name: `Download ${t}-photos.zip` })).toBeAttached();
 
   await page.reload();

@@ -56,7 +56,8 @@
       <span class="pb-icon pb-icon--upload pb-drop__icon" aria-hidden="true"></span>
       <span class="pb-drop__title">Drop files to share</span>
       <span class="pb-drop__hint">or <u>browse</u> · paste an image · up to {{bytes $d.MaxUpload}} each</span></label>
-    {{/* The "N files uploaded" album prompt: one at a time, for every file uploaded since it was last answered (js/upload.js). */}}
+    {{/* The "N files uploaded" album prompt: one at a time, for every file uploaded since it was last answered; then "Adding to <album>" until Stop (js/upload.js). */}}
+    <template data-album-fields>{{template "album.offer" (dict "options" $d.Albums)}}</template>
     <div class="app-album-offers" data-album-offers aria-live="polite"></div>
     {{/* Progress and results (js/upload.js). The queue is the kit UploadQueue: a row per file with Cancel, Retry and Remove, Cancel all, and the aggregate line. snap's uploads cannot pause, so only cancel is on. */}}
     <div class="app-stack" data-filelist>

@@ -72,6 +72,7 @@ func (s *Service) Register(r *web.Router) {
 	r.HandleFunc("DELETE /api/v1/albums/{id}", s.handle(s.apiDelete), write)
 	r.HandleFunc("POST /api/v1/albums/{id}/items", s.handle(s.apiItems), write)
 	r.HandleFunc("PUT /api/v1/albums/{id}/view", s.handle(s.apiView), write)
+	r.HandleFunc("PUT /api/v1/albums/{id}/sort", s.handle(s.apiSort), write)
 }
 
 func (s *Service) handle(fn func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
@@ -115,7 +116,9 @@ func Containing(ctx context.Context, q items.Querier, owner, id int64) ([]*items
 		`ORDER BY lower(title), id`, owner, id)
 }
 
-// Members returns an album's items in album order.
+// Members returns an album's items in the owner's custom order, which the
+// cover, embeds, oEmbed and the API use too. Only the album page sorts
+// (sorted).
 func Members(ctx context.Context, q items.Querier, albumID int64) ([]*items.Item, error) {
 	return items.SelectItems(ctx, q, `id IN (SELECT item_id FROM album_items WHERE album_id = ?)`,
 		`ORDER BY (SELECT a.position FROM album_items a WHERE a.album_id = ? AND a.item_id = items.id), id`, albumID, albumID)
@@ -193,7 +196,7 @@ func (s *Service) InsertTx(ctx context.Context, tx *sql.Tx, n items.NewItem, mem
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.addTx(ctx, tx, al.ID, members); err != nil {
+	if _, err := s.addTx(ctx, tx, al.ID, members, 0); err != nil {
 		return nil, err
 	}
 	return al, nil
@@ -208,10 +211,12 @@ func (s *Service) AddTx(ctx context.Context, tx *sql.Tx, owner, albumID int64, i
 	if err := ownedMembers(ctx, tx, owner, ids); err != nil {
 		return 0, err
 	}
-	return s.addTx(ctx, tx, albumID, ids)
+	return s.addTx(ctx, tx, albumID, ids, 0)
 }
 
-func (s *Service) addTx(ctx context.Context, tx *sql.Tx, albumID int64, ids []int64) (int, error) {
+// addTx puts ids in the album: in front of its member before, or at the end
+// when before is 0 or no longer a member.
+func (s *Service) addTx(ctx context.Context, tx *sql.Tx, albumID int64, ids []int64, before int64) (int, error) {
 	if len(ids) == 0 {
 		return 0, nil
 	}
@@ -220,6 +225,20 @@ func (s *Service) addTx(ctx context.Context, tx *sql.Tx, albumID int64, ids []in
 	if err := tx.QueryRowContext(ctx, `SELECT count(*), coalesce(max(position) + 1, 0) FROM album_items WHERE album_id = ?`, albumID).
 		Scan(&count, &next); err != nil {
 		return 0, err
+	}
+	if before > 0 {
+		var at int64
+		err := tx.QueryRowContext(ctx, `SELECT position FROM album_items WHERE album_id = ? AND item_id = ?`, albumID, before).Scan(&at)
+		switch {
+		case err == nil:
+			if _, err := tx.ExecContext(ctx, `UPDATE album_items SET position = position + ? WHERE album_id = ? AND position >= ?`,
+				len(ids), albumID, at); err != nil {
+				return 0, err
+			}
+			next = at
+		case !errors.Is(err, sql.ErrNoRows):
+			return 0, err
+		}
 	}
 	now := db.Millis(s.now())
 	added := 0
@@ -248,7 +267,7 @@ func (s *Service) changeTx(ctx context.Context, tx *sql.Tx, owner, albumID int64
 	if err := ownedMembers(ctx, tx, owner, req.Add); err != nil {
 		return err
 	}
-	if _, err := s.addTx(ctx, tx, albumID, req.Add); err != nil {
+	if _, err := s.addTx(ctx, tx, albumID, req.Add, req.Before); err != nil {
 		return err
 	}
 	// Removing needs no ownership check: only this (owner's) album changes.

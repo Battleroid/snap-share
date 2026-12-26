@@ -52,30 +52,45 @@ test("the Paste tab's state follows the block count", () => {
 
 // ---- the album prompt's file set ----
 
-test("two uploaded files make the set offer an album, in picked order", () => {
+test("the set keeps uploaded files in picked order, with their places", () => {
   const set = upload.albumSet();
-  assert.equal(set.add({ id: 30 }, 3), false);
-  assert.equal(set.add({ id: 10 }, 1), true);
-  assert.equal(set.add({ id: 20 }, 2), true);
+  set.add({ id: 30 }, 3);
+  set.add({ id: 10 }, 1);
+  set.add({ id: 20 }, 2);
   assert.deepEqual(set.items().map((i) => i.id), [10, 20, 30]);
+  assert.deepEqual(set.entries().map((e) => e.order), [1, 2, 3]);
   assert.equal(set.count, 3);
 });
 
 test("a file counts once, and clearing or removing forgets files", () => {
   const set = upload.albumSet();
   set.add({ id: 1 }, 1);
-  assert.equal(set.add({ id: 1 }, 1), false);
+  set.add({ id: 1 }, 1);
+  assert.equal(set.count, 1);
   set.add({ id: 2 }, 2);
   set.add({ id: 3 }, 3);
   set.remove([{ id: 1 }, { id: 2 }]);
   assert.deepEqual(set.items().map((i) => i.id), [3]);
   set.clear();
   assert.equal(set.count, 0);
-  assert.equal(set.add(null), false);
+  set.add(null);
+  assert.equal(set.count, 0);
 });
 
 test("the prompt counts the files", () => {
   assert.equal(upload.offerTitle(3), "3 files uploaded");
+  assert.equal(upload.offerTitle(1), "1 file uploaded");
+});
+
+test("a file that did not join its album says so", () => {
+  assert.equal(upload.notAdded("a.png", 1, "Trip", "Try again later."), "a.png uploaded, but not added to Trip: Try again later. It is in Items.");
+  assert.equal(upload.notAdded("2 files", 2, "Trip", "Try again later."), "2 files uploaded, but not added to Trip: Try again later. They are in Items.");
+});
+
+test("a pasted image is named by the time it was pasted", () => {
+  const d = new Date(2026, 0, 2, 3, 4, 5);
+  assert.equal(upload.pastedName("image/png", d), "pasted-2026-01-02-030405.png");
+  assert.equal(upload.pastedName("image/svg+xml", d, 1), "pasted-2026-01-02-030405-2.svg");
 });
 
 test("the album body carries the options, the title and the ids in order", () => {
