@@ -189,9 +189,13 @@ test("the account menu is a menu: arrow keys move through it", async ({ browser 
   await page.keyboard.press("Enter");
   const items = page.locator("#account-menu").getByRole("menuitem");
   await expect(items).toHaveCount(2);
-  await items.first().focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(items.last()).toBeFocused();
+  // The kit focuses the first entry a moment after the menu opens, which can
+  // land after the key press: try again then.
+  await expect(async () => {
+    await items.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.last()).toBeFocused({ timeout: 500 });
+  }).toPass();
 });
 
 test("New album opens its dialog through the kit's opener", async ({ browser }) => {
