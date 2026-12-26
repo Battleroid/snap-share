@@ -25,6 +25,9 @@ func (e *cliEnv) members(title string) string {
 		}
 		out = append(out, s)
 	}
+	if err := rows.Err(); err != nil {
+		e.t.Fatal(err)
+	}
 	return strings.Join(out, " ")
 }
 
