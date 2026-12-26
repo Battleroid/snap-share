@@ -54,6 +54,10 @@ func registerRoutes(a *App) error {
 	if err := registerStatsUI(a); err != nil {
 		return err
 	}
+	// mcp (needs keys)
+	if err := registerMCP(a); err != nil {
+		return err
+	}
 	// admin (needs items, secrets and keys)
 	registerAdmin(a)
 	return nil

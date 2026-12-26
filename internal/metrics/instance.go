@@ -252,7 +252,7 @@ func (c *Instance) read(ctx context.Context, now time.Time) ([]sample, error) {
 		{activeSecretDesc, `SELECT count(*) FROM secrets WHERE state = 'ready' AND expires_at > ?`, []any{ms}},
 		{secretBytesDesc, `SELECT coalesce(sum(ct_size), 0) FROM secrets WHERE state IN ('uploading', 'ready')`, nil},
 		{sessionsDesc, `SELECT count(*) FROM sessions WHERE expires_at > ?`, []any{ms}},
-		{keysDesc, `SELECT count(*) FROM api_keys WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`, []any{ms}},
+		{keysDesc, `SELECT count(*) FROM api_keys WHERE kind = 'key' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`, []any{ms}},
 		{usedDesc, `SELECT coalesce(sum(used_bytes), 0) FROM users`, nil},
 	}
 	for _, s := range single {

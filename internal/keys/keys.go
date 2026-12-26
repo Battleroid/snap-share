@@ -157,7 +157,7 @@ func (s *Service) VerifyBearer(r *http.Request, token string) (*auth.Principal, 
 		}
 		return nil, auth.ErrInvalidCredentials
 	}
-	if !match || k.Status(s.now()) != StatusActive {
+	if !match || k.Kind != KindKey || k.Status(s.now()) != StatusActive {
 		return nil, auth.ErrInvalidCredentials
 	}
 	return s.principal(ctx, k)
@@ -216,6 +216,9 @@ func (s *Service) principal(ctx context.Context, k *Key) (*auth.Principal, error
 		Key:           k.Constraints.principal(),
 	}, nil
 }
+
+// ScopeHint says what a scope allows, for forms that ask for scopes.
+func ScopeHint(sc auth.Scope) string { return scopeHints[sc] }
 
 // EffectiveScopes is the part of scopes that role allows.
 func EffectiveScopes(scopes []auth.Scope, role auth.Role) []auth.Scope {

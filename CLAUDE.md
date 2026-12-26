@@ -62,6 +62,8 @@ Each feature package exposes `New(Deps)` and `Register(*web.Router)`. Packages d
 
 Pages whose fragment carries a key or token load `js/fragment.js` as a classic script in `<head>`, which strips the fragment before any module runs.
 
+**MCP (`internal/mcpserver`, `internal/oauth`).** `/mcp` offers tools to agents. Each tool sends a request to the matching `/api/v1` route in process as the caller, so rules live in the API only; a new tool should do the same. Apps sign in through `internal/oauth`; a connection is an `api_keys` row of kind `oauth`, and its tokens work at `/mcp` only. See `docs/mcp.md`.
+
 **Background work.** `jobs.Queue.Handle(kind, …)` runs durable jobs and `Every(name, interval, fn)` runs sweepers. `mediajobs` makes thumbnails, posters and teasers with a sandboxed ffmpeg (`docs/media.md`).
 
 **Observability.** `internal/obs` sets up the app log (one `request` record per request, with a request id and the route pattern) and the optional audit stream; `internal/metrics` serves Prometheus metrics on a separate listener, and packages count their events through it. Neither may carry a credential or a secret id (`internal/redteam` checks). See `docs/observability.md`.

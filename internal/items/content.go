@@ -26,7 +26,7 @@ import (
 )
 
 var (
-	errNoText  = web.Errorf(http.StatusBadRequest, "Only pastes and gists have text to read or change here.")
+	errNoText  = web.Errorf(http.StatusBadRequest, "This item has no text to read or change here.")
 	errNotUTF8 = web.Errorf(http.StatusUnprocessableEntity, "This text is not valid UTF-8, so it can't be sent as JSON. Download it instead.")
 )
 
@@ -83,6 +83,19 @@ func (s *Service) apiContent(w http.ResponseWriter, r *http.Request) error {
 			files = append(files, gistFileReq{Name: f.Name, Lang: f.Lang, Content: src})
 		}
 		web.JSON(w, http.StatusOK, map[string]any{"files": files})
+		return nil
+	case KindFile: // text files can be read, not changed
+		if TypeOf(it) != "text" {
+			return errNoText
+		}
+		if it.Size > maxPasteBytes {
+			return tooLarge(maxPasteBytes)
+		}
+		src, err := s.text(ctx, it.BlobKey)
+		if err != nil {
+			return err
+		}
+		web.JSON(w, http.StatusOK, pasteContent{Content: src, Name: it.Filename})
 		return nil
 	}
 	return errNoText

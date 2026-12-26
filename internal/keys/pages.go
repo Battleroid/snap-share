@@ -63,9 +63,9 @@ var scopeHints = map[auth.Scope]string{
 	auth.ScopeItemsWrite:   "uploads, pastes, links and changes to items",
 	auth.ScopeItemsDelete:  "delete items",
 	auth.ScopeAlbumsRead:   "read albums",
-	auth.ScopeAlbumsWrite:  "change albums",
+	auth.ScopeAlbumsWrite:  "change and delete albums",
 	auth.ScopeSecretsRead:  "list one-time secrets",
-	auth.ScopeSecretsWrite: "create one-time secrets",
+	auth.ScopeSecretsWrite: "create and revoke one-time secrets",
 	auth.ScopeAccountRead:  "read the account (GET /me)",
 	auth.ScopeAdmin:        "admin pages and API; only admins can grant it",
 }

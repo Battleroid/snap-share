@@ -1,0 +1,20 @@
+{{/* An app asks to connect (internal/oauth/authorize.go). The host leads: it
+     is what the app proved, its name is only what it calls itself. Deleting
+     and secrets start unticked. */}}
+{{define "content"}}{{$d := .Data}}
+<form class="pb-auth__card" method="post" action="/oauth/authorize">
+  {{template "auth.brand" .}}
+  <h1 class="pb-auth__title">Connect {{$d.App}}?</h1>
+  <p class="pb-auth__sub">An app from <b>{{$d.Host}}</b> wants to use your account, <b>{{$d.User}}</b>.</p>
+  {{with $d.Error}}{{template "pb.notice" (dict "status" "down" "title" .)}}{{end}}
+  {{if $d.Local}}{{template "pb.notice" (dict "status" "warn" "title" "This app runs on your computer" "body" "Allow it only if you just started connecting it yourself.")}}{{end}}
+  {{range $d.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+  <fieldset class="pb-choices">
+    <legend class="pb-field__label">it may</legend>
+    {{range $d.Scopes}}<label class="pb-choice"><input type="checkbox" class="pb-check" name="grant" value="{{.Name}}"{{if .Checked}} checked{{end}}><span><span class="pb-mono">{{.Name}}</span><span class="pb-choice__hint">{{.Hint}}</span></span></label>{{end}}
+  </fieldset>
+  <button class="pb-btn pb-btn--primary pb-btn--block" type="submit" name="decision" value="allow">Allow</button>
+  <button class="pb-btn pb-btn--ghost pb-btn--block" type="submit" name="decision" value="deny">Cancel</button>
+  <p class="pb-auth__foot">You go back to {{$d.Return}}. Disconnect it any time in Settings, Connected apps.</p>
+</form>
+{{end}}

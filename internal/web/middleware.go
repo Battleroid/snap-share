@@ -35,6 +35,12 @@ func logInfoFrom(ctx context.Context) *logInfo {
 	return li
 }
 
+// InProcess returns ctx for a request the server makes to its own router while
+// it answers another one: the log record stays the outer request's.
+func InProcess(ctx context.Context) context.Context {
+	return context.WithValue(ctx, logKey{}, (*logInfo)(nil))
+}
+
 // RequestID returns the id the logging middleware gave the request, or "".
 func RequestID(ctx context.Context) string {
 	id, _ := ctx.Value(requestIDKey{}).(string)
@@ -231,7 +237,7 @@ func Authenticate(a auth.Authenticator, cop *http.CrossOriginProtection, errs *E
 					msg = "This key is not allowed from this address."
 				}
 				if r.Header.Get("Authorization") != "" {
-					w.Header().Set("WWW-Authenticate", `Bearer realm="snap"`)
+					errs.challenge(w, r, true)
 				}
 				errs.Error(w, r, http.StatusUnauthorized, msg)
 				return

@@ -10,6 +10,23 @@ import (
 // ErrorPages renders errors as JSON for API requests and as a page otherwise.
 type ErrorPages struct {
 	R *Renderer // nil: plain text
+
+	// Challenge is the WWW-Authenticate header of a 401 for r, or "" for the
+	// default; invalid means r carried a credential that is no good. /mcp
+	// uses it to say where to sign in.
+	Challenge func(r *http.Request, invalid bool) string
+}
+
+// challenge sets the WWW-Authenticate header of a 401.
+func (e *ErrorPages) challenge(w http.ResponseWriter, r *http.Request, invalid bool) {
+	c := ""
+	if e != nil && e.Challenge != nil {
+		c = e.Challenge(r, invalid)
+	}
+	if c == "" {
+		c = `Bearer realm="snap"`
+	}
+	w.Header().Set("WWW-Authenticate", c)
 }
 
 // Error writes an error response with a short message.
@@ -40,7 +57,7 @@ func (e *ErrorPages) Unauthenticated(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 		return
 	}
-	w.Header().Set("WWW-Authenticate", `Bearer realm="snap"`)
+	e.challenge(w, r, false)
 	e.Error(w, r, http.StatusUnauthorized, "Sign in first.")
 }
 
