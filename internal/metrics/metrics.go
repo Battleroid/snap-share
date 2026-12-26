@@ -35,7 +35,7 @@ var (
 	ItemKinds    = []string{"file", "paste", "link", "album", "gist"}
 	SecretKinds  = []string{"text", "file"}
 	Channels     = []string{"email", "ntfy"}
-	MediaSteps   = []string{"probe", "poster", "teaser", "thumbnail"}
+	MediaSteps   = []string{"probe", "poster", "teaser", "thumbnail", "embed"}
 	StatsKinds   = []string{"preview", "view", "embed", "download", "click", "play", "link_opened", "revealed", "failed", "burned"}
 	UserStatuses = []string{"active", "disabled"}
 	UserRoles    = []string{"user", "admin"}

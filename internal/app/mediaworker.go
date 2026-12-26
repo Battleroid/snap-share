@@ -163,6 +163,16 @@ func (w *workerRunner) Teaser(ctx context.Context, src string, t media.Type, inf
 	return w.call(ctx, mediaworker.OpTeaser, func(ctx context.Context) error { return w.c.Teaser(ctx, src, t, info, dst) })
 }
 
+func (w *workerRunner) EmbedCopy(ctx context.Context, src string, t media.Type, info media.Info, remux bool, maxBytes int64, dst string) (string, error) {
+	var mime string
+	err := w.call(ctx, mediaworker.OpEmbed, func(ctx context.Context) error {
+		var err error
+		mime, err = w.c.EmbedCopy(ctx, src, t, info, remux, maxBytes, dst)
+		return err
+	})
+	return mime, err
+}
+
 // HasFFmpeg is true: a configured worker counts, up or not.
 func (w *workerRunner) HasFFmpeg() bool { return true }
 

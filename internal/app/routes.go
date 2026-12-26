@@ -167,13 +167,18 @@ func registerItems(a *App) error {
 	if err != nil {
 		return err
 	}
+	videoCard, err := a.Assets.URL("img/video-card.png")
+	if err != nil {
+		return err
+	}
 	a.Items, err = items.New(items.Deps{
 		Cfg: a.Cfg, Log: a.Log, DB: a.DB, Settings: a.Settings, Jobs: a.Jobs, Blobs: files,
 		Render: a.Render, Errors: a.Errors, Passwords: itemPasswords{},
 		OnCreate: a.onItemCreated, Stats: a.statsRecorder(), StatsKey: statsKey, Metrics: a.Obs, // media+stats
 		OnOpened: a.onItemsOpened, OnExpired: a.onItemExpired, // statsui+notify
-		SiteName: func() string { return SiteName.Get(a.Settings) },
-		Now:      a.itemsNow,
+		SiteName:  func() string { return SiteName.Get(a.Settings) },
+		VideoCard: videoCard,
+		Now:       a.itemsNow,
 	})
 	if err != nil {
 		return fmt.Errorf("items: %w", err)

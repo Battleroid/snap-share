@@ -33,6 +33,11 @@ type Config struct {
 	// CPULimit is RLIMIT_CPU for each child, counted across its threads and
 	// rounded up to whole seconds. Default 120s. Ignored when Direct is set.
 	CPULimit time.Duration
+	// EmbedTimeout and EmbedCPULimit take the place of Timeout and CPULimit
+	// for EmbedCopy, which encodes whole videos. Copies run one at a time,
+	// beside the MaxParallel other children. Defaults 15m and 45m.
+	EmbedTimeout  time.Duration
+	EmbedCPULimit time.Duration
 	// Direct execs ffmpeg and ffprobe themselves instead of through the
 	// rlimit helper (see MaybeRunLimited), so MemLimit, CPULimit and the
 	// helper's other rlimits and no_new_privs do not apply. It is for
@@ -90,6 +95,12 @@ func (c Config) withDefaults() Config {
 	if c.CPULimit <= 0 {
 		c.CPULimit = 120 * time.Second
 	}
+	if c.EmbedTimeout <= 0 {
+		c.EmbedTimeout = 15 * time.Minute
+	}
+	if c.EmbedCPULimit <= 0 {
+		c.EmbedCPULimit = 45 * time.Minute
+	}
 	def(&c.Threads, 2)
 	def(&c.MaxParallel, 2)
 	def(&c.ThumbWidth, 640)
@@ -114,6 +125,7 @@ type Runner struct {
 	ffprobeBin string
 	self       string        // re-exec target, see MaybeRunLimited; empty when Direct
 	sem        chan struct{} // ffmpeg/ffprobe children
+	embedSem   chan struct{} // the one EmbedCopy child
 	imgSem     chan struct{} // in-process decodes
 	mem        *memBudget    // in-process decode memory, see DecodeMemory
 }
@@ -121,10 +133,11 @@ type Runner struct {
 func newRunner(cfg Config) *Runner {
 	cfg = cfg.withDefaults()
 	return &Runner{
-		cfg:    cfg,
-		sem:    make(chan struct{}, cfg.MaxParallel),
-		imgSem: make(chan struct{}, cfg.MaxParallel),
-		mem:    newMemBudget(cfg.DecodeMemory),
+		cfg:      cfg,
+		sem:      make(chan struct{}, cfg.MaxParallel),
+		embedSem: make(chan struct{}, 1),
+		imgSem:   make(chan struct{}, cfg.MaxParallel),
+		mem:      newMemBudget(cfg.DecodeMemory),
 	}
 }
 
@@ -201,6 +214,10 @@ type job struct {
 	output    string
 	stdout    io.Writer
 	stdoutMax int64
+	// long runs it under EmbedTimeout, EmbedCPULimit and embedSem.
+	long bool
+	// maxOutput raises the output file size limit to fit it.
+	maxOutput int64
 }
 
 // args builds the full argument list. Every input gets the forced demuxer,
@@ -287,16 +304,20 @@ func (r *Runner) run(ctx context.Context, j job) error {
 	if j.tool == toolFFprobe {
 		bin = r.ffprobeBin
 	}
+	sem, timeout := r.sem, r.cfg.Timeout
+	if j.long {
+		sem, timeout = r.embedSem, r.cfg.EmbedTimeout
+	}
 	select {
-	case r.sem <- struct{}{}:
-		defer func() { <-r.sem }()
+	case sem <- struct{}{}:
+		defer func() { <-sem }()
 	case <-ctx.Done():
 		return fmt.Errorf("media: %s: %w", j.tool, ctx.Err())
 	}
-	tctx, cancel := context.WithTimeout(ctx, r.cfg.Timeout)
+	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd, err := r.command(tctx, bin, args)
+	cmd, err := r.command(tctx, bin, args, r.childLimits(j))
 	if err != nil {
 		return err
 	}
@@ -316,7 +337,7 @@ func (r *Runner) run(ctx context.Context, j job) error {
 	case ctx.Err() != nil:
 		return fmt.Errorf("media: %s: %w", j.tool, ctx.Err())
 	case errors.Is(tctx.Err(), context.DeadlineExceeded):
-		return fmt.Errorf("%w: %s killed after %s", ErrTimeout, j.tool, r.cfg.Timeout)
+		return fmt.Errorf("%w: %s killed after %s", ErrTimeout, j.tool, timeout)
 	case lw.hit:
 		return fmt.Errorf("%w: %s output over %d bytes", ErrTooLarge, j.tool, j.stdoutMax)
 	}
@@ -373,11 +394,15 @@ func (t *tailBuffer) String() string {
 }
 
 // childLimits are passed to the re-exec helper as decimal arguments.
-func (r *Runner) childLimits() []string {
-	cpu := int64((r.cfg.CPULimit + time.Second - 1) / time.Second)
-	// Outputs are thumbnails, posters and teasers; nothing legitimate
-	// comes close to this.
-	fsize := max(64<<20, 4*r.cfg.TeaserMaxBytes)
+func (r *Runner) childLimits(j job) []string {
+	limit := r.cfg.CPULimit
+	if j.long {
+		limit = r.cfg.EmbedCPULimit
+	}
+	cpu := int64((limit + time.Second - 1) / time.Second)
+	// Thumbnails, posters and teasers come nowhere close to this; a preview
+	// copy says how large it may be.
+	fsize := max(64<<20, 4*r.cfg.TeaserMaxBytes, j.maxOutput+j.maxOutput/8)
 	return []string{
 		strconv.FormatUint(r.cfg.MemLimit, 10),
 		strconv.FormatInt(cpu, 10),

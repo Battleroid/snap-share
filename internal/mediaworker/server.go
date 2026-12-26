@@ -32,6 +32,7 @@ type Runner interface {
 	Thumbnail(ctx context.Context, src string, t media.Type, w io.Writer) (media.Thumb, error)
 	Poster(ctx context.Context, src string, t media.Type, dst string) error
 	Teaser(ctx context.Context, src string, t media.Type, info media.Info, dst string) error
+	EmbedCopy(ctx context.Context, src string, t media.Type, info media.Info, remux bool, maxBytes int64, dst string) (string, error)
 }
 
 var _ Runner = (*media.Runner)(nil)
@@ -48,6 +49,11 @@ type Files interface {
 // first and says so.
 const DefaultRequestTimeout = 4 * time.Minute
 
+// DefaultEmbedTimeout is the cap for an embed copy, which encodes a whole
+// video: longer than media.Config's EmbedTimeout, shorter than snap's job
+// timeout for it.
+const DefaultEmbedTimeout = 16 * time.Minute
+
 // ServerConfig configures a Server.
 type ServerConfig struct {
 	Files Files
@@ -59,6 +65,8 @@ type ServerConfig struct {
 	Log   *slog.Logger // nil: discard
 	// RequestTimeout caps one request; zero uses DefaultRequestTimeout.
 	RequestTimeout time.Duration
+	// EmbedTimeout caps an embed request; zero uses DefaultEmbedTimeout.
+	EmbedTimeout time.Duration
 }
 
 // Server is the worker's HTTP handler. It answers 503 "starting" until
@@ -69,6 +77,7 @@ type Server struct {
 	token   []byte
 	log     *slog.Logger
 	timeout time.Duration
+	embed   time.Duration // timeout of OpEmbed
 	ready   atomic.Pointer[ready]
 	mux     *http.ServeMux
 }
@@ -102,13 +111,16 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	}
 	s := &Server{
 		files: cfg.Files, scratch: scratch, token: []byte("Bearer " + cfg.Token),
-		log: cfg.Log, timeout: cfg.RequestTimeout, mux: http.NewServeMux(),
+		log: cfg.Log, timeout: cfg.RequestTimeout, embed: cfg.EmbedTimeout, mux: http.NewServeMux(),
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)
 	}
 	if s.timeout <= 0 {
 		s.timeout = DefaultRequestTimeout
+	}
+	if s.embed <= 0 {
+		s.embed = DefaultEmbedTimeout
 	}
 	s.mux.HandleFunc("GET /v1/health", s.health)
 	s.mux.HandleFunc("POST /v1/{op}", s.op)
@@ -204,7 +216,11 @@ func (s *Server) op(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("media worker request", append(attrs, "result", CodeStarting)...)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), s.timeout)
+	timeout := s.timeout
+	if op == OpEmbed {
+		timeout = s.embed
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	out, t, err := s.run(ctx, w, r, st.run, op)
 	attrs = append(attrs, "mime", t.MIME)
@@ -258,7 +274,7 @@ func (o *output) send(w http.ResponseWriter) error {
 // response (probe JSON) is written already.
 func (s *Server) run(ctx context.Context, w http.ResponseWriter, r *http.Request, run Runner, op string) (*output, media.Type, error) {
 	switch op {
-	case OpProbe, OpThumbnail, OpPoster, OpTeaser:
+	case OpProbe, OpThumbnail, OpPoster, OpTeaser, OpEmbed:
 	default:
 		return nil, media.Type{}, fail(http.StatusNotFound, CodeNotFound, "unknown operation")
 	}
@@ -270,8 +286,11 @@ func (s *Server) run(ctx context.Context, w http.ResponseWriter, r *http.Request
 	if !local.ValidKey(req.Key) {
 		return nil, claimed, fail(http.StatusBadRequest, CodeBadRequest, "key must be 32 lowercase hex digits")
 	}
-	if (op == OpTeaser) != (req.Info != nil) {
-		return nil, claimed, fail(http.StatusBadRequest, CodeBadRequest, "info is required for the teaser and only for it")
+	if (op == OpTeaser || op == OpEmbed) != (req.Info != nil) {
+		return nil, claimed, fail(http.StatusBadRequest, CodeBadRequest, "info is required for the teaser and the embed copy, and only for them")
+	}
+	if op == OpEmbed && (req.MaxBytes <= 0 || req.MaxBytes > MaxEmbedBytes) || op != OpEmbed && (req.Remux || req.MaxBytes != 0) {
+		return nil, claimed, fail(http.StatusBadRequest, CodeBadRequest, "max_bytes is required for the embed copy; remux and max_bytes are only for it")
 	}
 	if req.Info != nil {
 		if err := req.Info.check(); err != nil {
@@ -324,6 +343,12 @@ func (s *Server) run(ctx context.Context, w http.ResponseWriter, r *http.Request
 			return nil, t, err
 		}
 		hdr.Set("Content-Type", "video/mp4")
+	case OpEmbed:
+		mime, err := run.EmbedCopy(ctx, src, t, req.Info.media(), req.Remux, req.MaxBytes, dst)
+		if err != nil {
+			return nil, t, err
+		}
+		hdr.Set("Content-Type", mime)
 	}
 	// Opened before the directory is removed; the open file outlives it.
 	f, err := os.Open(dst) //nolint:gosec // our scratch dir

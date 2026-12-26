@@ -146,6 +146,19 @@ func TestOpsMatchLocalRunner(t *testing.T) {
 					t.Errorf("Teaser output sniffed as %+v", got)
 				}
 			}
+
+			le, ge := filepath.Join(out, fx.name+".l.copy"), filepath.Join(out, fx.name+".w.copy")
+			lm, werr := local.EmbedCopy(ctx, src, typ, want, false, 1<<20, le)
+			gm, gerr := w.client.EmbedCopy(ctx, src, typ, want, false, 1<<20, ge)
+			if (werr == nil) != (gerr == nil) || !sameClass(gerr, werr) || gm != lm {
+				t.Errorf("EmbedCopy: worker %q %v, local %q %v", gm, gerr, lm, werr)
+			} else if werr == nil {
+				if got := sniff(t, ge, "c"); got.MIME != gm {
+					t.Errorf("EmbedCopy output sniffed as %+v, want %s", got, gm)
+				}
+			} else if _, err := os.Stat(ge); err == nil {
+				t.Error("failed EmbedCopy left its output")
+			}
 		})
 	}
 	// Each request's scratch directory is gone.
@@ -196,6 +209,13 @@ func (f fakeRunner) Teaser(_ context.Context, _ string, _ media.Type, _ media.In
 	return os.WriteFile(dst, f.body, 0o600)
 }
 
+func (f fakeRunner) EmbedCopy(_ context.Context, _ string, _ media.Type, _ media.Info, _ bool, _ int64, dst string) (string, error) {
+	if f.err != nil {
+		return "", f.err
+	}
+	return "video/mp4", os.WriteFile(dst, f.body, 0o600)
+}
+
 var pngType = media.Type{MIME: "image/png", Kind: media.KindImage}
 
 func TestErrorCodes(t *testing.T) {
@@ -225,6 +245,7 @@ func TestErrorCodes(t *testing.T) {
 			_, errs["thumbnail"] = w.client.Thumbnail(ctx, src, pngType, io.Discard)
 			errs["poster"] = w.client.Poster(ctx, src, pngType, filepath.Join(t.TempDir(), "p"))
 			errs["teaser"] = w.client.Teaser(ctx, src, pngType, media.Info{}, filepath.Join(t.TempDir(), "t"))
+			_, errs["embed"] = w.client.EmbedCopy(ctx, src, pngType, media.Info{}, false, 1000, filepath.Join(t.TempDir(), "e"))
 			for op, err := range errs {
 				if err == nil {
 					t.Errorf("%s: no error", op)
@@ -357,6 +378,12 @@ func TestOversizedBody(t *testing.T) {
 	}
 	if _, err := os.Stat(dst); err == nil {
 		t.Error("oversized teaser left at dst")
+	}
+	if _, err := w.client.EmbedCopy(ctx, src, pngType, media.Info{}, false, 1<<20, dst); !errors.Is(err, media.ErrTooLarge) {
+		t.Errorf("EmbedCopy = %v, want ErrTooLarge", err)
+	}
+	if _, err := os.Stat(dst); err == nil {
+		t.Error("oversized preview copy left at dst")
 	}
 	// The same body is fine as a poster (cap 32 MiB) ...
 	if err := w.client.Poster(ctx, src, pngType, filepath.Join(t.TempDir(), "p.jpg")); err != nil {

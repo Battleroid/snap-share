@@ -12,7 +12,10 @@
 {{range .Images}}<meta property="og:image" content="{{.URL}}">
 {{if and .W .H}}<meta property="og:image:width" content="{{.W}}">
 <meta property="og:image:height" content="{{.H}}">
+{{end}}{{with .Type}}<meta property="og:image:type" content="{{.}}">
+{{end}}{{with $.Data.Embed.Alt}}<meta property="og:image:alt" content="{{.}}">
 {{end}}{{end}}{{with .Image}}<meta name="twitter:image" content="{{.}}">
+{{end}}{{with .Alt}}<meta name="twitter:image:alt" content="{{.}}">
 {{end}}{{with .Video}}<meta property="og:video" content="{{.}}">
 {{if $.Data.Embed.Secure}}<meta property="og:video:secure_url" content="{{.}}">
 {{end}}<meta property="og:video:type" content="{{$.Data.Embed.VideoTyp}}">
@@ -20,7 +23,8 @@
 <meta property="og:video:height" content="{{.VideoH}}">
 {{end}}<meta name="twitter:card" content="{{.Card}}">
 <meta name="twitter:title" content="{{.Title}}">
-{{with .Player}}<meta name="twitter:player" content="{{.}}">
+{{with .Desc}}<meta name="twitter:description" content="{{.}}">
+{{end}}{{with .Player}}<meta name="twitter:player" content="{{.}}">
 <meta name="twitter:player:width" content="{{or $.Data.Embed.VideoW 1280}}">
 <meta name="twitter:player:height" content="{{or $.Data.Embed.VideoH 720}}">
 <meta name="twitter:player:stream" content="{{$.Data.Embed.Video}}">

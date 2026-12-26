@@ -6,7 +6,8 @@ package items
 // What the big two read (docs/media.md has the details):
 //   - Discord: og:* and twitter:*; a video plays inline from og:video (the
 //     file, https, MP4/WebM/MOV) when og:type is video.* or twitter:card is
-//     player, and only with an og:image poster. Two or more og:image make a
+//     player, and only with an og:image poster. It fetches both, up to 50 MB
+//     and 10 s in all, so large files get a copy (embedcopy.go). Two or more og:image make a
 //     gallery of up to four. Descriptions show up to 350 bytes.
 //   - Slack: og:*, Twitter cards and oEmbed; it plays a video in an iframe of
 //     twitter:player (or an oEmbed video's html), so videos get /{slug}/player.
@@ -31,6 +32,7 @@ import (
 type EmbedImage struct {
 	URL  string
 	W, H int64
+	Type string // og:image:type, "" when unknown
 }
 
 // EmbedView is the OpenGraph/Twitter card of a share or album page. Only
@@ -41,7 +43,8 @@ type EmbedView struct {
 	Full     bool
 	SiteName string // the owner's embed title; "" uses the site name
 	Title    string
-	Desc     string // og:description: a text excerpt, "3 files", "12 images · 2 videos"
+	Desc     string // og:description: a text excerpt, "mp4 · 1920×1080 · 1:02", "12 images · 2 videos"
+	Alt      string // og:image:alt
 	Type     string // website | video.other
 	URL      string
 	Images   []EmbedImage // og:image, in order; Discord shows up to four as a gallery
@@ -73,8 +76,8 @@ const (
 )
 
 // embedImageTypes are the image formats chat apps render from og:image;
-// other formats (BMP, SVG, icons, TIFF) use the thumbnail.
-var embedImageTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true, "image/avif": true}
+// other formats use the preview copy or the thumbnail.
+var embedImageTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true}
 
 // embedVideoTypes are the video formats Discord plays from og:video.
 var embedVideoTypes = map[string]bool{"video/mp4": true, "video/webm": true, "video/quicktime": true}
@@ -86,9 +89,6 @@ func (s *Service) public(it *Item) bool {
 	return it.Visibility == Unlisted && it.PasswordHash == "" && !it.Expired(s.now())
 }
 
-// playable reports whether it is a video a chat app can play inline.
-func playable(it *Item) bool { return it.Kind == KindFile && embedVideoTypes[it.MIME] }
-
 // Embed is the card for an item's share page. Albums use AlbumEmbed.
 func (s *Service) Embed(ctx context.Context, it *Item) *EmbedView { return s.embed(ctx, it) }
 
@@ -98,21 +98,6 @@ func (s *Service) embed(ctx context.Context, it *Item) *EmbedView {
 	}
 	e := s.embedBase(ctx, it)
 	switch viewKind(it.Kind, it.MIME, it.MetaString("lang")) {
-	case viewImage:
-		if img, ok := s.embedPicture(it); ok {
-			e.Images = append(e.Images, img)
-		}
-	case viewVideo:
-		if img, ok := s.embedPicture(it); ok { // the poster
-			e.Images = append(e.Images, img)
-		}
-		if playable(it) {
-			e.Video, e.VideoTyp, e.VideoW, e.VideoH = s.contentURL(it, modeRaw, false), it.MIME, it.Width, it.Height
-			e.Secure = strings.HasPrefix(e.Video, "https://")
-			e.Type = "video.other"
-			e.Player = s.PublicURL(it.Slug) + "/player"
-			e.Card = "player"
-		}
 	case viewText, viewMarkdown:
 		e.Desc = s.textExcerpt(ctx, it.BlobKey)
 	case viewGist:
@@ -126,8 +111,24 @@ func (s *Service) embed(ctx context.Context, it *Item) *EmbedView {
 				e.Desc = clip(e.Desc+"\n\n"+ex, embedDescBytes, embedDescLines)
 			}
 		}
-	default: // audio and other files: what it is
-		e.Desc = typeLabel(it) + " · " + web.HumanBytes(it.Size)
+	default: // media and other files: what it is
+		e.Desc = typeLabel(it) + mediaMeta(it) + " · " + web.HumanBytes(it.Size)
+		s.wantEmbedCopy(ctx, it)
+		if img, ok := s.embedPicture(it); ok { // the image, or a poster
+			e.Images = append(e.Images, img)
+		} else if TypeOf(it) == "video" && s.d.VideoCard != "" {
+			e.Images = append(e.Images, EmbedImage{URL: s.origin() + s.d.VideoCard, W: videoCardW, H: videoCardH, Type: "image/png"})
+		}
+		if v, ok := s.embedVideo(it); ok {
+			e.Video, e.VideoTyp, e.VideoW, e.VideoH = v.url, v.mime, v.w, v.h
+			e.Secure = strings.HasPrefix(e.Video, "https://")
+			e.Type = "video.other"
+			e.Player = s.PublicURL(it.Slug) + "/player"
+			e.Card = "player"
+		}
+	}
+	if len(e.Images) > 0 {
+		e.Alt = e.Title
 	}
 	if e.Card == "summary" && len(e.Images) > 0 {
 		e.Card = "summary_large_image"
@@ -150,11 +151,18 @@ func (s *Service) embedBase(ctx context.Context, it *Item) *EmbedView {
 	return e
 }
 
+// videoCardW and videoCardH are the size of the VideoCard image.
+const videoCardW, videoCardH = 1280, 720
+
 // embedPicture is the image a card shows for it: the file itself for an
-// image chat apps render, else its thumbnail (a video's poster).
+// image chat apps can fetch and show, else its preview copy, else its
+// thumbnail (a video's poster).
 func (s *Service) embedPicture(it *Item) (EmbedImage, bool) {
-	if it.Kind == KindFile && embedImageTypes[it.MIME] && strings.HasPrefix(it.MIME, "image/") {
-		return EmbedImage{URL: s.contentURL(it, modeRaw, false), W: it.Width, H: it.Height}, true
+	switch {
+	case embedImageFits(it):
+		return EmbedImage{URL: s.contentURL(it, modeRaw, false), W: it.Width, H: it.Height, Type: it.MIME}, true
+	case it.EmbedState == EmbedCopied && strings.HasPrefix(it.EmbedMIME, "image/"):
+		return EmbedImage{URL: s.contentURL(it, modeEmbed, false), W: it.EmbedWidth, H: it.EmbedHeight, Type: it.EmbedMIME}, true
 	}
 	if it.ThumbKey == "" {
 		return EmbedImage{}, false
@@ -176,15 +184,18 @@ func (s *Service) AlbumEmbed(ctx context.Context, al *Item, members []*Item) *Em
 		if !s.public(m) || m.Kind == KindAlbum {
 			continue
 		}
-		switch viewKind(m.Kind, m.MIME, m.MetaString("lang")) {
-		case viewImage:
+		switch TypeOf(m) {
+		case "image":
 			images++
-		case viewVideo:
+		case "video":
 			videos++
 		default:
 			other++
 		}
 		if len(e.Images) < embedImages {
+			if TypeOf(m) == "image" {
+				s.wantEmbedCopy(ctx, m)
+			}
 			if img, ok := s.embedPicture(m); ok {
 				e.Images = append(e.Images, img)
 			}
@@ -205,7 +216,7 @@ func (s *Service) AlbumEmbed(ctx context.Context, al *Item, members []*Item) *Em
 	}
 	e.Desc = strings.Join(parts, " · ")
 	if len(e.Images) > 0 {
-		e.Card = "summary_large_image"
+		e.Card, e.Alt = "summary_large_image", e.Title
 	}
 	return e
 }
@@ -273,13 +284,14 @@ func fitWidth(w, h, maxW int64) (int64, int64) {
 // The player: GET /{slug}/player, a page with nothing but the video, for
 // Slack and other apps that play twitter:player or oEmbed videos in an
 // iframe. Unlike every other page it may be framed by any site; it has no
-// scripts, forms or account state. Only public, playable videos have one.
+// scripts, forms or account state. Only public videos a link preview can
+// play have one; it plays the same file the preview does.
 
 // playerSize is a video's frame for players that need one: its own size,
 // else 1280×720.
-func playerSize(it *Item) (int64, int64) {
-	if it.Width > 0 && it.Height > 0 {
-		return it.Width, it.Height
+func playerSize(w, h int64) (int64, int64) {
+	if w > 0 && h > 0 {
+		return w, h
 	}
 	return 1280, 720
 }
@@ -292,12 +304,13 @@ type playerView struct {
 }
 
 func (s *Service) playerPage(w http.ResponseWriter, r *http.Request, it *Item) {
-	if !s.public(it) || !playable(it) {
+	video, ok := s.embedVideo(it)
+	if !s.public(it) || !ok {
 		s.notFound(w, r)
 		return
 	}
-	v := playerView{Title: it.Name(), Src: s.contentURL(it, modeRaw, false)}
-	v.W, v.H = playerSize(it)
+	v := playerView{Title: it.Name(), Src: video.url}
+	v.W, v.H = playerSize(video.w, video.h)
 	if it.ThumbKey != "" {
 		v.Poster = s.contentURL(it, modeThumb, false)
 	}
@@ -382,11 +395,11 @@ func (s *Service) oembed(w http.ResponseWriter, r *http.Request) {
 	maxH, _ := strconv.ParseInt(q.Get("maxheight"), 10, 64)
 	switch {
 	case e.Player != "":
-		pw, ph := fitBox(playerSize(it))(maxW, maxH)
+		pw, ph := fitBox(playerSize(e.VideoW, e.VideoH))(maxW, maxH)
 		o.Type, o.Width, o.Height = "video", pw, ph
 		o.HTML = fmt.Sprintf(`<iframe src="%s" width="%d" height="%d" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="%s"></iframe>`,
 			template.HTMLEscapeString(e.Player), pw, ph, template.HTMLEscapeString(e.Title))
-	case it.Kind == KindFile && embedImageTypes[it.MIME] && len(e.Images) > 0 && e.Images[0].W > 0:
+	case it.Kind == KindFile && TypeOf(it) == "image" && len(e.Images) > 0 && e.Images[0].W > 0:
 		o.Type, o.URL = "photo", e.Images[0].URL
 		o.Width, o.Height = fitBox(e.Images[0].W, e.Images[0].H)(maxW, maxH)
 	}

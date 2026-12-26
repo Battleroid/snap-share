@@ -121,7 +121,7 @@ func (it *Item) fileItem(f GistFile) *Item {
 	c.Files = nil
 	c.Filename, c.MIME, c.Size, c.SHA256 = f.Name, f.MIME, f.Size, f.SHA256
 	c.BlobKey, c.RenderKey, c.RenderSize = f.BlobKey, f.RenderKey, f.RenderSize
-	c.ThumbKey, c.PreviewKey = "", ""
+	c.ThumbKey, c.PreviewKey, c.EmbedKey = "", "", ""
 	return &c
 }
 

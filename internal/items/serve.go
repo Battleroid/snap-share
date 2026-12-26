@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,7 +20,7 @@ import (
 	"github.com/Battleroid/snap-share/internal/web"
 )
 
-// dispatch is the router fallback: /{slug}[.ext][/raw|/download|/thumb|/preview|/player].
+// dispatch is the router fallback: /{slug}[.ext][/raw|/download|/thumb|/preview|/player|/embed].
 func (s *Service) dispatch(w http.ResponseWriter, r *http.Request) {
 	slug, m, ok := parsePath(r.URL.Path)
 	if !ok || IsReserved(slug, s.d.ExtraReserved...) {
@@ -184,6 +185,8 @@ func (s *Service) writeContent(w http.ResponseWriter, r *http.Request, it *Item,
 		key = it.ThumbKey
 	case modePreview:
 		key = it.PreviewKey
+	case modeEmbed:
+		key = it.EmbedKey
 	}
 	if key == "" {
 		s.notFound(w, r)
@@ -203,7 +206,8 @@ func (s *Service) writeContent(w http.ResponseWriter, r *http.Request, it *Item,
 	ctype := servedType(it.MIME)
 	etag := `"` + it.SHA256 + `"`
 	cache := "private, no-cache"
-	if m == modeThumb || m == modePreview {
+	name := downloadName(it)
+	if m == modeThumb || m == modePreview || m == modeEmbed {
 		head := make([]byte, 512)
 		n, _ := io.ReadFull(f, head)
 		if _, err := f.Seek(0, io.SeekStart); err != nil {
@@ -212,6 +216,7 @@ func (s *Service) writeContent(w http.ResponseWriter, r *http.Request, it *Item,
 		}
 		ctype = derivedType(sniff(head[:n], ""))
 		etag, cache = `"`+key+`"`, "private, max-age=3600"
+		name = derivedName(name, ctype)
 	}
 	if it.SHA256 == "" {
 		etag = `"` + key + `"`
@@ -233,7 +238,7 @@ func (s *Service) writeContent(w http.ResponseWriter, r *http.Request, it *Item,
 		disp = "attachment"
 	}
 	h.Set("Content-Type", ctype)
-	h.Set("Content-Disposition", contentDisposition(disp, downloadName(it)))
+	h.Set("Content-Disposition", contentDisposition(disp, name))
 	h.Set("ETag", etag)
 	h.Set("Cache-Control", cache)
 	if m == modeRaw || m == modeDownload {
@@ -243,7 +248,18 @@ func (s *Service) writeContent(w http.ResponseWriter, r *http.Request, it *Item,
 	http.ServeContent(w, r, "", it.CreatedAt, f)
 }
 
-// derivedType limits thumbnails and teasers to image and video types.
+// derivedName is name with the extension of a thumbnail's, teaser's or
+// preview copy's own type: a JPEG poster is not clip.mp4.
+func derivedName(name, ctype string) string {
+	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/avif": ".avif",
+		"image/gif": ".gif", "video/mp4": ".mp4", "video/webm": ".webm"}[ctype]
+	if ext == "" {
+		return name
+	}
+	return strings.TrimSuffix(name, path.Ext(name)) + ext
+}
+
+// derivedType limits thumbnails, teasers and preview copies to image and video types.
 func derivedType(t string) string {
 	switch t {
 	case "image/jpeg", "image/png", "image/webp", "image/avif", "image/gif", "video/mp4", "video/webm":

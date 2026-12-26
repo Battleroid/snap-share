@@ -18,7 +18,7 @@ import (
 
 // Protocol is the version of the wire protocol below. /v1 stays the path
 // while it is compatible; snap compares Health.Protocol with its own.
-const Protocol = 1
+const Protocol = 2
 
 // Operations, the path segment after /v1/.
 const (
@@ -26,6 +26,7 @@ const (
 	OpThumbnail = "thumbnail"
 	OpPoster    = "poster"
 	OpTeaser    = "teaser"
+	OpEmbed     = "embed"
 )
 
 // Error codes in an error response. The HTTP status matches the code.
@@ -60,13 +61,18 @@ const (
 	// infoMaxSide and infoMaxDuration bound a teaser request's Info.
 	infoMaxSide     = 1 << 16
 	infoMaxDuration = 1_000_000 * time.Second
+	// MaxEmbedBytes caps the size a preview copy may be asked for.
+	MaxEmbedBytes = 1 << 30
 )
 
 // Request is the body of POST /v1/{op}.
 type Request struct {
 	Key  string    `json:"key"`
 	Type WireType  `json:"type"`
-	Info *WireInfo `json:"info,omitempty"` // teaser only
+	Info *WireInfo `json:"info,omitempty"` // teaser and embed
+	// Embed only: copy the streams instead of encoding, and the size limit.
+	Remux    bool  `json:"remux,omitempty"`
+	MaxBytes int64 `json:"max_bytes,omitempty"`
 }
 
 // WireType is a media.Type.
@@ -84,7 +90,7 @@ func (w WireType) media() media.Type {
 	return media.Type{MIME: w.MIME, Kind: media.Kind(w.Kind), Container: w.Container}
 }
 
-// WireInfo is a media.Info, the probe response and the teaser's input.
+// WireInfo is a media.Info, the probe response and the input of the teaser and embed copy.
 type WireInfo struct {
 	Width       int    `json:"width"`
 	Height      int    `json:"height"`
@@ -95,13 +101,14 @@ type WireInfo struct {
 	Orientation int    `json:"orientation"`
 	VideoCodec  string `json:"video_codec"`
 	AudioCodec  string `json:"audio_codec"`
+	PixFmt      string `json:"pix_fmt"`
 }
 
 func wireInfo(i media.Info) WireInfo {
 	return WireInfo{
 		Width: i.Width, Height: i.Height, DurationNS: int64(i.Duration),
 		HasVideo: i.HasVideo, HasAudio: i.HasAudio, Animated: i.Animated, Orientation: i.Orientation,
-		VideoCodec: i.VideoCodec, AudioCodec: i.AudioCodec,
+		VideoCodec: i.VideoCodec, AudioCodec: i.AudioCodec, PixFmt: i.PixFmt,
 	}
 }
 
@@ -109,7 +116,7 @@ func (w WireInfo) media() media.Info {
 	return media.Info{
 		Width: w.Width, Height: w.Height, Duration: time.Duration(w.DurationNS),
 		HasVideo: w.HasVideo, HasAudio: w.HasAudio, Animated: w.Animated, Orientation: w.Orientation,
-		VideoCodec: w.VideoCodec, AudioCodec: w.AudioCodec,
+		VideoCodec: w.VideoCodec, AudioCodec: w.AudioCodec, PixFmt: w.PixFmt,
 	}
 }
 

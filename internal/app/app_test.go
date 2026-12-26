@@ -41,6 +41,14 @@ func TestCorePages(t *testing.T) {
 		}
 	}
 
+	// Chat apps may fetch pages for link previews; everyone else is kept out.
+	_, robots := s.Do(t, s.Request(t, "GET", "/robots.txt", nil)) //nolint:bodyclose // Do reads and closes the body
+	named, others, ok := strings.Cut(robots, "\n\n")
+	if !ok || others != "User-agent: *\nDisallow: /\n" || !strings.Contains(named, "User-agent: Discordbot\n") ||
+		!strings.HasSuffix(named, "\nDisallow: /api/") || strings.Contains(named, "*") || strings.Contains(named, "Googlebot") {
+		t.Errorf("robots.txt:\n%s", robots)
+	}
+
 	// The component reference is admin only.
 	if r, _ := s.Do(t, s.Request(t, "GET", "/_kit", nil)); r.StatusCode != 303 { //nolint:bodyclose // Do reads and closes the body
 		t.Errorf("anonymous kit: %d", r.StatusCode)

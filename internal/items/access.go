@@ -227,6 +227,8 @@ func (s *Service) fileURL(it *Item, file int, m mode, viewer bool) string {
 		p += "/thumb"
 	case modePreview:
 		p += "/preview"
+	case modeEmbed:
+		p += "/embed"
 	}
 	var q []string
 	if file >= 0 {

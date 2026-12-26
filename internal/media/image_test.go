@@ -386,10 +386,10 @@ func TestProbeAV(t *testing.T) {
 		path string
 		want Info
 	}{
-		{"mp4", mp4, Info{Width: 320, Height: 240, HasVideo: true, HasAudio: true, VideoCodec: "h264", AudioCodec: "aac"}},
-		{"rotated", rotated, Info{Width: 240, Height: 320, HasVideo: true, HasAudio: true, VideoCodec: "h264", AudioCodec: "aac"}},
+		{"mp4", mp4, Info{Width: 320, Height: 240, HasVideo: true, HasAudio: true, VideoCodec: "h264", AudioCodec: "aac", PixFmt: "yuv420p"}},
+		{"rotated", rotated, Info{Width: 240, Height: 320, HasVideo: true, HasAudio: true, VideoCodec: "h264", AudioCodec: "aac", PixFmt: "yuv420p"}},
 		{"webm", gen(t, "v.webm", cat(av, "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-c:a", "libopus")...),
-			Info{Width: 320, Height: 240, HasVideo: true, HasAudio: true, VideoCodec: "vp9", AudioCodec: "opus"}},
+			Info{Width: 320, Height: 240, HasVideo: true, HasAudio: true, VideoCodec: "vp9", AudioCodec: "opus", PixFmt: "yuv420p"}},
 		{"m4a", gen(t, "a.m4a", cat(lavfi("sine=d=2"), "-c:a", "aac")...), Info{HasAudio: true, AudioCodec: "aac"}},
 		{"mp3 with cover art", mp3, Info{HasAudio: true, AudioCodec: "mp3"}},
 	}

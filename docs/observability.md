@@ -73,12 +73,12 @@ Gauges read from the database are cached for 30 seconds, so a scrape interval of
 | `snap_uploads_total` | counter | `target`, `kind` | Items (`item`: `file`, `paste`, `link`, `album`, `gist`) and secrets (`secret`: `text`, `file`) created. |
 | `snap_upload_bytes_total` | counter | `target`, `kind` | Bytes they stored (ciphertext for secrets). |
 | `snap_job_runs_total` | counter | `kind`, `result` | Queued job attempts: `ok`, `retry` or `failed` (no attempts left). |
-| `snap_job_duration_seconds` | histogram | `kind` | Job attempt duration. `media.process` is the media job. |
+| `snap_job_duration_seconds` | histogram | `kind` | Job attempt duration. `media.process` is the media job, `media.embed` makes link preview copies. |
 | `snap_jobs` | gauge | `kind`, `state` | Jobs in the queue by state (`queued`, `running`, `done`, `failed`; finished jobs are kept a week). |
 | `snap_task_runs_total` | counter | `task`, `result` | Periodic task runs (sweepers, flushes). |
 | `snap_task_duration_seconds` | histogram | `task` | Periodic task duration. |
-| `snap_media_step_duration_seconds` | histogram | `step`, `result` | ffmpeg steps: `probe`, `poster`, `teaser`, `thumbnail`. With a media worker, the time of the call to it. |
-| `snap_media_worker_requests_total` | counter | `op`, `result` | Only with `SNAP_MEDIA_WORKER`. Calls to the media worker: `probe`, `thumbnail`, `poster`, `teaser`, `health`. `result` is `ok`, `unsupported`, `too_large`, `timeout`, `error` or `unavailable` (unreachable, starting or unhealthy; the job waits without spending an attempt). |
+| `snap_media_step_duration_seconds` | histogram | `step`, `result` | ffmpeg steps: `probe`, `poster`, `teaser`, `thumbnail`, `embed` (a link preview copy). With a media worker, the time of the call to it. |
+| `snap_media_worker_requests_total` | counter | `op`, `result` | Only with `SNAP_MEDIA_WORKER`. Calls to the media worker: `probe`, `thumbnail`, `poster`, `teaser`, `embed`, `health`. `result` is `ok`, `unsupported`, `too_large`, `timeout`, `error` or `unavailable` (unreachable, starting or unhealthy; the job waits without spending an attempt). |
 | `snap_media_worker_up` | gauge | — | Only with `SNAP_MEDIA_WORKER`. 1 when the last health check (at startup and every 30 s) passed: the worker answered, accepted the token and speaks snap's protocol. |
 | `snap_media_worker_info` | gauge | `version`, `protocol` | Only with `SNAP_MEDIA_WORKER`. Always 1; the version and protocol the worker last reported. |
 | `snap_notify_deliveries_total` | counter | `channel`, `result` | Notification deliveries by `email` or `ntfy`. |

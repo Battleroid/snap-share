@@ -138,6 +138,24 @@ function titleBlock(item, desc) {
   return t;
 }
 
+// linkPreview is the note on a new item while the copy that chat apps show
+// is being made: they keep the first preview they see, so a link posted
+// before then can stay without one. It goes away once the copy is there.
+export function linkPreview(item, { every = 4000, tries = 300 } = {}) {
+  const note = el("span", "pb-item__desc pb-mono", "Preparing link preview…");
+  note.setAttribute("role", "status");
+  const check = async () => {
+    if (!note.isConnected || tries-- <= 0) return note.remove();
+    try {
+      const res = await fetch(`/api/v1/items/${item.id}`, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+      if (res.status === 404 || (res.ok && (await res.json()).link_preview !== "pending")) return note.remove();
+    } catch { /* offline: ask again */ }
+    setTimeout(check, every);
+  };
+  setTimeout(check, every);
+  return note;
+}
+
 // resultRow is a finished item: name, type · size, then the link text and
 // Copy link / Open / QR. thumb is a local preview of an image just uploaded.
 // showLink false leaves the link text and Open out.
@@ -147,7 +165,9 @@ export function resultRow(item, thumb, { showLink = true } = {}) {
   const end = el("span", "pb-item__end app-item-end");
   end.append(shareGroup(item.url, { showLink }));
   const size = item.kind === "link" || item.kind === "album" ? "" : ` · ${humanBytes(item.size || 0)}`;
-  row.append(lead(item, thumb || item.thumbnail_url), titleBlock(item, `${typeWord(item)}${size}`), end);
+  const title = titleBlock(item, `${typeWord(item)}${size}`);
+  if (item.link_preview === "pending") title.append(linkPreview(item));
+  row.append(lead(item, thumb || item.thumbnail_url), title, end);
   li.append(row);
   arm(li, item);
   return li;

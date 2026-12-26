@@ -24,7 +24,7 @@ func TestDirectCommand(t *testing.T) {
 		t.Errorf("Direct runner resolved a re-exec target %q", r.self)
 	}
 	args := []string{"-hide_banner", "-i", "file:/a"}
-	cmd, err := r.command(t.Context(), r.ffprobeBin, args)
+	cmd, err := r.command(t.Context(), r.ffprobeBin, args, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,11 +81,11 @@ func TestDirectArgsMatchHelper(t *testing.T) {
 		if j.tool == toolFFprobe {
 			bin = direct.ffprobeBin
 		}
-		hc, err := helper.command(t.Context(), bin, ha)
+		hc, err := helper.command(t.Context(), bin, ha, helper.childLimits(j))
 		if err != nil {
 			t.Fatal(err)
 		}
-		dc, err := direct.command(t.Context(), bin, da)
+		dc, err := direct.command(t.Context(), bin, da, direct.childLimits(j))
 		if err != nil {
 			t.Fatal(err)
 		}

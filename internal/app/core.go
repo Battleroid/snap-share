@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Battleroid/snap-share/internal/auth"
@@ -34,10 +35,19 @@ func (a *App) healthz(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, "ok\n")
 }
 
-// Share links are unlisted; nothing here should be indexed.
+// previewCrawlers fetch a link when someone posts it, to show its preview.
+// They don't index: the ones that follow robots.txt are let in by name.
+var previewCrawlers = []string{
+	"Discordbot", "Slackbot", "Slackbot-LinkExpanding", "Slack-ImgProxy", "Twitterbot", "facebookexternalhit", "Facebot",
+	"WhatsApp", "TelegramBot", "LinkedInBot", "MicrosoftPreview", "SkypeUriPreview", "redditbot", "Pinterestbot",
+	"Mastodon", "Bluesky Cardyb", "Mattermost-Bot", "Iframely", "Embedly",
+}
+
+// robots keeps search engines out: share links are unlisted, and nothing
+// here should be indexed (every page also says noindex).
 func robots(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
+	_, _ = io.WriteString(w, "User-agent: "+strings.Join(previewCrawlers, "\nUser-agent: ")+"\nDisallow: /api/\n\nUser-agent: *\nDisallow: /\n")
 }
 
 func (a *App) favicon(w http.ResponseWriter, r *http.Request) {
