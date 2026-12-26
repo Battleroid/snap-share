@@ -5,9 +5,11 @@
 <style>body{margin:0;padding:32px}</style></head>
 <body class="pb">
 <!-- Set data-edge="hard" on <html> for the hard variant. pb-theme-boot.js picks the theme: the saved choice, else data-theme-default, else the system. -->
-<figure class="pb-bars pb-hist pb-demo-margin-0" data-hist><figcaption class="pb-eyebrow">api response time · last 24 h · 21,480 requests</figcaption>
+<div class="pb-stack pb-stack--xs">
+<figure class="pb-bars pb-hist" data-hist><figcaption class="pb-eyebrow">api response time · last 24 h · 21,480 requests</figcaption>
 <script type="application/json">{"bins": [[0, 10, 9], [10, 20, 542], [20, 30, 1515], [30, 40, 1838], [40, 50, 1593], [50, 60, 1236], [60, 80, 744], [80, 100, 374], [100, 125, 179], [125, 150, 86], [150, 200, 26], [200, 250, 17], [250, 300, 8], [300, 400, 26], [400, 500, 29]], "unit": " ms", "marks": [{"at": 38, "label": "p50"}, {"at": 180, "label": "p95", "status": "down"}], "labels": 8, "h": 170}</script></figure>
-<p class="pb-note pb-demo-margin-12-0-0">Bins can be uneven; each bar is one bin, so read counts, not area.</p>
+<p class="pb-note">Bins can be uneven; each bar is one bin, so read counts, not area.</p>
+</div>
 <script>
 /* Patchbay core: escaping, CSP-safe styling, delegated document listeners, placement, and the pbInit() hook registry. */
 function pbEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}

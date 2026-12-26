@@ -1,7 +1,7 @@
 {{/* Your stats: the owner's numbers over all their items and secrets
      (statsui/user.go). Panels follow the Profile usage panels. */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page app-stats">
+<section class="pb-stack app-stats">
   {{if $d.Empty}}
   {{template "page.head" (dict "title" "Stats")}}
   {{template "page.empty" (dict "icon" "chart" "title" "No stats yet" "body" "Share something and see who opens it. Your own visits are not counted."
@@ -10,7 +10,7 @@
   {{template "stats.head" (dict "title" "Stats" "meta" (list "all your items" (print "last " $d.Days " days"))
      "days" $d.Days "ranges" $d.Ranges)}}
 
-  <div class="app-stack">
+  <div class="pb-stack pb-stack--sm">
     <p class="pb-note">Your own visits are not counted.</p>
     {{template "stats.tiles" $d.Tiles}}
     {{template "stats.chart" (dict "chart" $d.Chart "title" (print "views · " $d.Days "d · per day"))}}
@@ -18,17 +18,17 @@
     <div class="pb-tablewrap">
       <div class="pb-toolbar"><h2 class="app-panel-title">Top items</h2><span class="pb-toolbar__spacer"></span><span class="pb-mono pb-muted app-panel-meta">by views · {{$d.Days}}d</span></div>
       {{if $d.TopItems}}
-      <div class="pb-tablescroll">
+      <div class="pb-tablescroll" data-stack>
         <table class="pb-table">
-          <thead><tr><th>Name</th><th class="app-hide-sm">Type</th><th class="pb-num">Views</th><th class="pb-num app-hide-sm">Downloads</th><th class="pb-num app-hide-sm" title="plays and clicks">Plays · clicks</th><th class="app-hide-sm">Last opened</th></tr></thead>
+          <thead><tr><th>Name</th><th>Type</th><th class="pb-num">Views</th><th class="pb-num">Downloads</th><th class="pb-num" title="plays and clicks">Plays · clicks</th><th>Last opened</th></tr></thead>
           <tbody>
           {{range $d.TopItems}}<tr>
             <td class="app-cell-fill"><span class="app-stats-name"><span class="pb-item__lead{{if .Picture}} pb-item__lead--thumb{{end}}">{{if .Picture}}<img src="{{.Picture}}" alt="" loading="lazy">{{else}}{{template "pb.icon" .Icon}}{{end}}</span><a class="pb-link pb-link--quiet pb-table__name" href="{{.Path}}" title="{{.Name}}">{{.Name}}</a></span></td>
-            <td class="pb-mono app-hide-sm">{{.Kind}}</td>
+            <td class="pb-mono">{{.Kind}}</td>
             <td class="pb-num">{{.Views}}</td>
-            <td class="pb-num app-hide-sm">{{.Downloads}}</td>
-            <td class="pb-num app-hide-sm">{{.PlaysClicks}}</td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{template "pb.time" .LastOpened}}</td>
+            <td class="pb-num">{{.Downloads}}</td>
+            <td class="pb-num">{{.PlaysClicks}}</td>
+            <td class="pb-mono app-nowrap">{{template "pb.time" .LastOpened}}</td>
           </tr>
           {{end}}
           </tbody>

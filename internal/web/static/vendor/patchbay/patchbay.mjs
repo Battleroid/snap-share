@@ -1305,7 +1305,7 @@ function pbRefresh(el){var go=el.querySelector('[data-refresh-now]'),menu=el.que
   pbOnDoc('visibilitychange',el,function(){if(document.hidden)cancelAnimationFrame(raf);else if(sec){tick();}});
   el.pbSet=set;set(sec);}
 /* Time-series chart: figure.pb-ts[data-ts] with JSON {series:[{name,c,data:[[t,v]]}], unit, h, xFormat:"date", threshold:{v,label}}. Crosshair, legend toggles, drag to zoom. Fires zoom {fromMs,toMs}. */
-function pbTimeSeries(el){var D=JSON.parse((el.querySelector('script[type="application/json"]')||{}).textContent||'{}'),plot=el.querySelector('.pb-ts__plot'),leg=el.querySelector('.pb-ts__legend'),rst=el.querySelector('.pb-ts__reset'),tip=document.createElement('div'),NS='http://www.w3.org/2000/svg',dom=null,off={},W=0,H=0,P={l:40,r:8,t:10,b:22},u=D.unit||'',sel=null,hx=null;
+function pbTimeSeries(el){var D=JSON.parse((el.querySelector('script[type="application/json"]')||{}).textContent||'{}'),plot=el.querySelector('.pb-ts__plot'),leg=el.querySelector('.pb-ts__legend'),rst=el.querySelector('.pb-ts__reset'),tip=document.createElement('div'),NS='http://www.w3.org/2000/svg',dom=null,off={},W=0,H=0,P={l:40,r:8,t:10,b:22},u=D.unit||'',sel=null,hx=null,cid=pbId('pb-ts-clip');
   tip.className='pb-ts__tip';plot.appendChild(tip);plot.tabIndex=0;plot.setAttribute('role','img');
   function S(){return D.series||[];}
   function full(){var a=Infinity,b=-Infinity;S().forEach(function(s){s.data.forEach(function(p){if(p[0]<a)a=p[0];if(p[0]>b)b=p[0];})});return [a,b];}
@@ -1320,27 +1320,33 @@ function pbTimeSeries(el){var D=JSON.parse((el.querySelector('script[type="appli
     if(D.xFormat==='date'){var dd=864e5,st=Math.max(1,Math.ceil(span/dd/nt)),t0=Math.ceil((d[0]-432e5)/dd)*dd+432e5;for(var t=t0;t<=d[1]+1;t+=st*dd)tk.push(t);}
     else for(i=0;i<=nt;i++)tk.push(d[0]+span*i/nt);
     tk.forEach(function(t,k){var x=X(t),a=D.xFormat==='date'?(x<P.l+24?'start':x>W-P.r-24?'end':'middle'):(k===0?'start':k===nt?'end':'middle');h+='<text class="pb-axis" x="'+x+'" y="'+(H-6)+'" text-anchor="'+a+'">'+fmtT(t,span)+'</text>';});
+    /* A zoomed line runs on to the next point outside the range, so lines and areas are clipped to the plot. */
+    h+='<clipPath id="'+cid+'"><rect x="'+(P.l-1)+'" y="0" width="'+Math.max(0,W-P.l-P.r+2)+'" height="'+(H-P.b+2)+'"/></clipPath><g class="pb-ts__data" clip-path="url(#'+cid+')">';
     S().forEach(function(s,si){if(off[s.name])return;var pts=s.data.filter(function(p,k,a){return (p[0]>=d[0]&&p[0]<=d[1])||(a[k+1]&&a[k+1][0]>=d[0]&&p[0]<d[0])||(a[k-1]&&a[k-1][0]<=d[1]&&p[0]>d[1])});if(!pts.length)return;
       var line=pts.map(function(p,k){return (k?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)}).join(' ');
       if(si===0&&D.area!==false)h+='<path class="pb-ts__area" data-s="'+si+'" d="'+line+' L'+X(pts[pts.length-1][0]).toFixed(1)+' '+Y(0)+' L'+X(pts[0][0]).toFixed(1)+' '+Y(0)+'Z" data-style="fill:'+s.c+'"/>';
-      h+='<path class="pb-ts__line" data-s="'+si+'" d="'+line+'" data-style="stroke:'+s.c+'"'+(s.dash?' stroke-dasharray="5 4"':'')+'/>';});
+      h+='<path class="pb-ts__line" data-s="'+si+'" d="'+line+'" data-style="stroke:'+s.c+'"'+(s.dash?' stroke-dasharray="5 4"':'')+'/>';});h+='</g>';
     if(D.threshold){h+='<line class="pb-ts__threshold" x1="'+P.l+'" x2="'+(W-P.r)+'" y1="'+Y(D.threshold.v)+'" y2="'+Y(D.threshold.v)+'"/><text class="pb-ts__thlabel" x="'+(W-P.r)+'" y="'+(Y(D.threshold.v)-6)+'" text-anchor="end">'+pbEsc(D.threshold.label||'')+'</text>';}
     h+='<g class="pb-ts__hover"></g><rect class="pb-ts__sel" x="0" y="'+P.t+'" width="0" height="'+(H-P.t-P.b)+'" data-style="display:none"/>';
     var svg=plot.querySelector('svg');if(!svg){svg=document.createElementNS(NS,'svg');plot.insertBefore(svg,tip);}svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=h,pbStyled(svg);
     plot.setAttribute('aria-label',(el.querySelector('.pb-eyebrow')||{}).textContent+': '+vis.map(function(s){var l=s.data[s.data.length-1];return s.name+' '+fmtV(l[1])+u}).join(', ')+'. Arrow keys read values.');
     if(rst)rst.hidden=!dom;legend();if(hx!=null)hover(hx);}
   function legend(){if(!leg)return;leg.innerHTML=S().map(function(s){var l=s.data[s.data.length-1];return '<li><button type="button" data-n="'+pbEsc(s.name)+'" aria-pressed="'+!off[s.name]+'" title="Click to hide, Alt-click to show only this"><i data-style="--c:'+s.c+'"></i>'+pbEsc(s.name)+' <span>'+fmtV(l[1])+u+'</span></button></li>'}).join(''),pbStyled(leg);}
-  function near(s,t){var a=s.data,lo=0,hi=a.length-1;while(hi-lo>1){var m=(lo+hi)>>1;if(a[m][0]<t)lo=m;else hi=m;}return Math.abs(a[lo][0]-t)<Math.abs(a[hi][0]-t)?a[lo]:a[hi];}
-  function hover(x){hx=x;var d=el._d,X=el._X,Y=el._Y;if(!d)return;var t=d[0]+(x-P.l)/(W-P.l-P.r)*(d[1]-d[0]);if(x<P.l||x>W-P.r){out();return;}var g=plot.querySelector('.pb-ts__hover'),vis=S().filter(function(s){return !off[s.name]});if(!vis.length)return;var p0=near(vis[0],t),cx=X(p0[0]);
-    var h='<line class="pb-ts__cross" x1="'+cx+'" x2="'+cx+'" y1="'+P.t+'" y2="'+(H-P.b)+'"/>';vis.forEach(function(s){var p=near(s,t);h+='<circle class="pb-ts__dot" cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="4" data-style="fill:'+s.c+'"/>';});g.innerHTML=h,pbStyled(g);
-    tip.innerHTML='<b>'+(D.xFormat==='date'?new Date(p0[0]).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}):new Date(p0[0]).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</b>'+S().map(function(s){var p=near(s,t);return '<span class="pb-bars__tr"'+(off[s.name]?' data-off':'')+'><i data-style="--c:'+s.c+'"></i>'+pbEsc(s.name)+'<span>'+fmtV(p[1])+u+'</span></span>'}).join(''),pbStyled(tip);
+  function inDom(s){var d=el._d;return s.data.filter(function(p){return p[0]>=d[0]&&p[0]<=d[1]});}
+  function near(s,t){var a=inDom(s);if(!a.length)return null;var lo=0,hi=a.length-1;while(hi-lo>1){var m=(lo+hi)>>1;if(a[m][0]<t)lo=m;else hi=m;}return Math.abs(a[lo][0]-t)<Math.abs(a[hi][0]-t)?a[lo]:a[hi];}
+  function hover(x){hx=x;var d=el._d,X=el._X,Y=el._Y;if(!d)return;var t=d[0]+(x-P.l)/(W-P.l-P.r)*(d[1]-d[0]);if(x<P.l||x>W-P.r){out();return;}var g=plot.querySelector('.pb-ts__hover'),vis=S().filter(function(s){return !off[s.name]});var p0=null;vis.forEach(function(s){p0=p0||near(s,t);});if(!p0){out();return;}var cx=X(p0[0]);
+    var h='<line class="pb-ts__cross" x1="'+cx+'" x2="'+cx+'" y1="'+P.t+'" y2="'+(H-P.b)+'"/>';vis.forEach(function(s){var p=near(s,t);if(p)h+='<circle class="pb-ts__dot" cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="4" data-style="fill:'+s.c+'"/>';});g.innerHTML=h,pbStyled(g);
+    tip.innerHTML='<b>'+(D.xFormat==='date'?new Date(p0[0]).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}):new Date(p0[0]).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</b>'+S().map(function(s){var p=near(s,t);if(!p)return '';return '<span class="pb-bars__tr"'+(off[s.name]?' data-off':'')+'><i data-style="--c:'+s.c+'"></i>'+pbEsc(s.name)+'<span>'+fmtV(p[1])+u+'</span></span>'}).join(''),pbStyled(tip);
     tip.setAttribute('data-show','');var tw=tip.offsetWidth;tip.style.left=(cx+14+tw>W?cx-14-tw:cx+14)+'px';}
   function out(){hx=null;tip.removeAttribute('data-show');var g=plot.querySelector('.pb-ts__hover');if(g)g.innerHTML='',pbStyled(g);}
   plot.addEventListener('pointermove',function(e){var r=plot.getBoundingClientRect(),x=e.clientX-r.left;if(sel){var a=Math.max(P.l,Math.min(sel,x)),b=Math.min(W-P.r,Math.max(sel,x)),R=plot.querySelector('.pb-ts__sel');R.style.display='';R.setAttribute('x',a);R.setAttribute('width',b-a);}hover(x);});
   plot.addEventListener('pointerleave',function(){if(!sel)out();});
   plot.addEventListener('pointerdown',function(e){if(e.button!==0)return;var r=plot.getBoundingClientRect();sel=e.clientX-r.left;plot.setPointerCapture(e.pointerId);});
   plot.addEventListener('pointerup',function(e){if(sel==null)return;var r=plot.getBoundingClientRect(),x=e.clientX-r.left,a=Math.min(sel,x),b=Math.max(sel,x);sel=null;var R=plot.querySelector('.pb-ts__sel');if(R)R.style.display='none';
-    if(b-a>8){var d=el._d,span=d[1]-d[0],ta=d[0]+(Math.max(P.l,a)-P.l)/(W-P.l-P.r)*span,tb=d[0]+(Math.min(W-P.r,b)-P.l)/(W-P.l-P.r)*span;dom=[ta,tb];draw();pbEmit(el,'pb:zoom',{fromMs:ta,toMs:tb});}});
+    if(b-a>8){var d=el._d,span=d[1]-d[0],ta=d[0]+(Math.max(P.l,a)-P.l)/(W-P.l-P.r)*span,tb=d[0]+(Math.min(W-P.r,b)-P.l)/(W-P.l-P.r)*span;
+      /* Fewer than two points draw no line: leave the range as it was. */
+      if(!S().some(function(s){return !off[s.name]&&s.data.filter(function(p){return p[0]>=ta&&p[0]<=tb}).length>1}))return;
+      dom=[ta,tb];draw();pbEmit(el,'pb:zoom',{fromMs:ta,toMs:tb});}});
   plot.addEventListener('keydown',function(e){var d=el._d;if(!d)return;var step=(W-P.l-P.r)/40;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();hover(Math.max(P.l,Math.min(W-P.r,(hx==null?W-P.r:hx)+(e.key==='ArrowRight'?step:-step))));}else if(e.key==='Escape'){out();if(dom){dom=null;draw();pbEmit(el,'pb:zoom',null);}}});
   plot.addEventListener('blur',out);
   if(leg)leg.addEventListener('click',function(e){var b=e.target.closest('[data-n]');if(!b)return;var n=b.dataset.n;if(e.altKey){var solo=S().every(function(s){return s.name===n||off[s.name]});S().forEach(function(s){off[s.name]=solo?false:s.name!==n});}else{off[n]=!off[n];if(S().every(function(s){return off[s.name]}))off[n]=false;}draw();});
@@ -1762,11 +1768,13 @@ function pbNotice(o){o=o||{};var v=o.variant||o.status||'info',b=o.bodyHTML!=nul
   return '<div class="pb-notice"'+(v!=='info'?' data-status="'+pbEsc(v)+'"':'')+' role="'+(v==='down'?'alert':'status')+'"><span class="pb-icon pb-icon--status-'+pbEsc(v)+'"></span>'+(o.title?'<p class="pb-notice__title">'+pbEsc(o.title)+'</p>':'')+
     (b?'<p class="pb-notice__body">'+b+'</p>':'')+(acts?'<div class="pb-notice__actions">'+acts+'</div>':'')+(o.dismissible?'<button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" data-x aria-label="'+pbEsc(pbStrings.dismiss)+'"><span class="pb-icon pb-icon--close"></span></button>':'')+'</div>';}
 /* pbNoticeInto(container, opts): replaces the container's content with the notice (opts.append: add it after what is there) and returns the .pb-notice element.
-   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container. */
+   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container.
+   A container marked hidden (an empty slot in a pb-stack takes no space) is shown with the notice, and hidden again once it is empty and focus has left it. */
 function pbNoticeInto(c,o){o=o||{};var t=document.createElement('template');t.innerHTML=pbNotice(Object.assign({},o,o.body&&o.body.nodeType?{body:''}:{})).trim();var n=t.content.firstElementChild;
   if(o.body&&o.body.nodeType){var p=document.createElement('p');p.className='pb-notice__body';p.appendChild(o.body);var at=n.querySelector('.pb-notice__actions,[data-x]');n.insertBefore(p,at);}
-  if(!o.append)c.replaceChildren();c.appendChild(n);
-  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();}return;}
+  if(!o.append)c.replaceChildren();c.appendChild(n);if(c.hidden){c.hidden=false;c.__pbSlot=true;}
+  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();
+      if(c.__pbSlot&&!c.children.length){if(document.activeElement!==c)c.hidden=true;else c.addEventListener('focusout',function h(){c.removeEventListener('focusout',h);if(!c.children.length)c.hidden=true;});}}return;}
     var a=b.dataset.i!=null&&(o.actions||[])[+b.dataset.i];if(a&&a.onClick)a.onClick(e,n);});
   return n;}
 

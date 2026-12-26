@@ -92,9 +92,9 @@ Conjoined controls: `pb-seg` for toggles (radios or checkboxes), `pb-btngroup` f
 
 ## Layout
 
-Everything sits on a 4px grid, `space-1` to `space-12`. Cards have `space-6` padding and `space-6` between them, and sections have `space-8` between them. Pages are at most `size-page` (1120px) wide, centered, with `space-8` gutters, and prose columns at most `size-measure`. Controls are `size-control` (36px) tall, or `size-control-sm` (28px).
+Everything sits on a 4px grid, `space-1` to `space-12`. Cards have `space-6` padding and `space-6` between them, and sections have `space-8` between them. Components never touch: stack them with Stack (`pb-stack`), which sets the gap by how related the neighbors are. `--xs` (`space-2`) is for a label or legend and its thing, `--sm` (`space-4`) for the parts of one task, the default (`space-6`) for components in a page or panel, and `--lg` (`space-8`) for sections. A message goes in the same stack as the thing it's about, right before it. Space comes from the stack's gap, never from margins on components. Pages are at most `size-page` (1120px) wide, centered, with `space-8` gutters, and prose columns at most `size-measure`. Controls are `size-control` (36px) tall, or `size-control-sm` (28px).
 
-Apps start from AppShell, with a 240px nav that becomes a drawer under 900px. Page content is a `pb-pagehead` followed by `pb-layout` (content plus a 300px aside, which stacks when narrow). Resizable splits list and preview panes. Site banners sit above the shell header, one at a time. Dense views (log tables, admin lists) set `data-density="compact"` for 28px controls and tighter rows and cards.
+Apps start from AppShell, with a 240px nav that becomes a drawer under 900px. Page content is a `pb-pagehead` followed by `pb-layout` (content plus a 300px aside, which stacks when narrow). The page column is itself a stack, with `space-6` between its children. Resizable splits list and preview panes. Site banners sit above the shell header, one at a time. Dense views (log tables, admin lists) set `data-density="compact"` for 28px controls and tighter rows and cards.
 
 Public sites and docs use SiteHeader instead (brand, links or dropdown menus, search, theme, one call to action); under 760px the links fold into a menu. Phone-first apps use MobileNav: a bottom tab bar (five tabs at most) and action sheets.
 

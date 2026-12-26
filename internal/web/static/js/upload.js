@@ -208,7 +208,7 @@ export function linkMeta(url) {
 // count; dismissing it forgets the files. onAlbum(album, entries, created)
 // runs once the files are in an album.
 function albumPrompt(box, set, onAlbum) {
-  const wrap = el("div", "app-stack");
+  const wrap = el("div", "pb-stack pb-stack--sm");
   wrap.dataset.offer = "open";
   const prompt = pbNoticeInto(wrap, { title: offerTitle(set.count), body: "An album shares several files under one link.", dismissible: true });
   const result = el("div");
@@ -277,7 +277,7 @@ function showOffer(box, set, onAlbum) {
 function albumDestination(box, album, entries, onEnd) {
   let count = entries.length;
   let over = false;
-  const wrap = el("div", "app-stack");
+  const wrap = el("div", "pb-stack pb-stack--sm");
   const total = el("span", "pb-mono", files(count));
   const body = document.createDocumentFragment();
   body.append(linkMeta(album.url), " · ", total);

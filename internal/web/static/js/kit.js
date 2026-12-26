@@ -13,7 +13,27 @@ import pbInit from "../vendor/patchbay/patchbay.mjs";
 //              panel's zero until then)
 export const SKIP = ["table", "inbox"];
 
+// narrowColumns hides the columns of a kit TableTools table that its box is
+// too narrow for: a column's "min" is the table width in rem it needs. It is
+// set before the kit reads the columns, so the Columns menu shows them as off
+// and can turn them back on. A row's expanded detail has the values either way.
+export function narrowColumns(columns, rem) {
+  return columns.map((c) => (c.min && rem < c.min ? { ...c, hidden: true } : c));
+}
+
+function fitTables(root) {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  for (const el of root.querySelectorAll("[data-dt]:not([data-fit])")) {
+    const data = el.querySelector('script[type="application/json"]');
+    if (!data || !el.clientWidth) continue;
+    el.dataset.fit = "";
+    const t = JSON.parse(data.textContent);
+    data.textContent = JSON.stringify({ ...t, columns: narrowColumns(t.columns, el.clientWidth / rem) });
+  }
+}
+
 // init binds the kit hooks under root.
 export function init(root = document) {
+  fitTables(root);
   pbInit(root, { skip: SKIP });
 }

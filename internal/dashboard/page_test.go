@@ -91,7 +91,7 @@ func TestDashboardPage(t *testing.T) {
 	}
 	_, grid := e.do("GET", "/dashboard?view=grid", nil, as("ann"))
 	slug := str(png, "slug")
-	if !strings.Contains(grid, `class="pb-mediagrid app-dash-grid"`) || !regexp.MustCompile(`data-teaser="[^"]*/`+slug+`/preview"[^>]*><img src="[^"]*/`+slug+`/thumb"`).MatchString(grid) {
+	if !strings.Contains(grid, `class="pb-mediagrid app-dash-grid"`) || !regexp.MustCompile(`data-teaser="[^"]*/`+slug+`/preview">\s*<a class="pb-media__frame[^>]*><img src="[^"]*/`+slug+`/thumb"`).MatchString(grid) {
 		t.Error("grid hover preview markup")
 	}
 	if !strings.Contains(grid, `name="view" value="grid" checked`) {

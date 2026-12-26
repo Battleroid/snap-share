@@ -66,13 +66,12 @@ document.querySelectorAll("input[data-confirm-text]").forEach((input) => {
   sync();
 });
 
-// Dialogs: [data-dialog-open=id] opens a <dialog>; its [data-dialog-reset]
-// parts are emptied first (htmx fills them for the clicked row).
-on(document, "[data-dialog-open]", "click", (_e, b) => {
-  const d = document.getElementById(b.dataset.dialogOpen);
-  d?.querySelectorAll("[data-dialog-reset]").forEach((x) => x.replaceChildren());
-  d?.showModal();
-});
+// Dialogs open with the kit's data-pb-open="#id". A dialog's
+// [data-dialog-reset] parts are emptied as it opens (htmx fills them for the
+// clicked row). pb:show does not bubble, so this listens in the capture phase.
+document.addEventListener("pb:show", (e) => {
+  e.target.querySelectorAll("[data-dialog-reset]").forEach((x) => x.replaceChildren());
+}, true);
 
 // Tabs are the kit's: roving tabindex and arrow keys, data-tab-hash (the
 // selected panel's id in the URL fragment, restored on load and hashchange)

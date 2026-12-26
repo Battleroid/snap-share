@@ -1,5 +1,5 @@
 {{define "content"}}{{$d := .Data}}{{$filtered := or $d.Q $d.Owner $d.Kind}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Content" "meta" (list "every user" "newest first") "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Content")))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
 
@@ -11,23 +11,23 @@
       <span class="pb-select pb-select--sm"><select name="kind" aria-label="Kind">{{range $d.Kinds}}<option value="{{.value}}"{{if eq (print .value) $d.Kind}} selected{{end}}>{{.label}}</option>{{end}}</select></span>
       <button class="pb-btn pb-btn--sm" type="submit">{{template "pb.icon" "filter"}}Filter</button>
     </form>
-    <div class="pb-tablescroll">
+    <div class="pb-tablescroll" data-stack>
       <table class="pb-table">
         {{if $d.Rows}}<thead><tr>
-          <th>Name</th><th class="app-hide-sm">Owner</th><th class="app-hide-sm">Kind</th><th class="pb-num app-hide-sm">Size</th>
-          <th class="pb-num app-hide-sm">Views</th><th class="app-hide-sm">Created</th><th class="app-hide-sm">Expires</th>
+          <th>Name</th><th>Owner</th><th>Kind</th><th class="pb-num">Size</th>
+          <th class="pb-num">Views</th><th>Created</th><th>Expires</th>
           <th class="pb-cell-actions"><span class="pb-sr">Actions</span></th>
         </tr></thead>{{end}}
         <tbody>
         {{range $d.Rows}}
           <tr>
-            <td class="app-cell-fill"><span class="pb-person__name app-pname"><span class="pb-item__lead{{if .Picture}} pb-item__lead--thumb{{end}}">{{if .Picture}}<img src="{{.Picture}}" alt="" loading="lazy">{{else}}{{template "pb.icon" .Icon}}{{end}}</span><a class="pb-link pb-link--quiet pb-table__name pb-truncate app-shrink" href="{{.URL}}" title="{{.Name}}">{{.Name}}</a><span class="app-hide-sm app-fixed">{{template "item.visibility" (dict "visibility" .Visibility "password" .Password "exceptions" true)}}</span></span></td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{$a := avatar .Owner}}<a class="pb-person pb-link pb-link--quiet" href="/admin/content?owner={{.Owner}}"><span class="pb-avatar pb-avatar--sm" data-c="{{$a.Color}}" aria-hidden="true">{{$a.Initials}}</span><span class="pb-mono">{{.Owner}}</span></a></td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{.Kind}}</td>
-            <td class="pb-num app-nowrap app-hide-sm">{{.Size}}</td>
-            <td class="pb-num app-hide-sm">{{.Views}}</td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{template "pb.time" .CreatedAt}}</td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{if .ExpiresAt}}{{template "pb.time" .ExpiresAt}}{{else}}never{{end}}</td>
+            <td class="app-cell-fill"><span class="pb-person__name app-pname"><span class="pb-item__lead{{if .Picture}} pb-item__lead--thumb{{end}}">{{if .Picture}}<img src="{{.Picture}}" alt="" loading="lazy">{{else}}{{template "pb.icon" .Icon}}{{end}}</span><a class="pb-link pb-link--quiet pb-table__name pb-truncate app-shrink" href="{{.URL}}" title="{{.Name}}">{{.Name}}</a><span class="app-fixed">{{template "item.visibility" (dict "visibility" .Visibility "password" .Password "exceptions" true)}}</span></span></td>
+            <td class="pb-mono app-nowrap">{{$a := avatar .Owner}}<a class="pb-person pb-link pb-link--quiet" href="/admin/content?owner={{.Owner}}"><span class="pb-avatar pb-avatar--sm" data-c="{{$a.Color}}" aria-hidden="true">{{$a.Initials}}</span><span class="pb-mono">{{.Owner}}</span></a></td>
+            <td class="pb-mono app-nowrap">{{.Kind}}</td>
+            <td class="pb-num app-nowrap">{{.Size}}</td>
+            <td class="pb-num">{{.Views}}</td>
+            <td class="pb-mono app-nowrap">{{template "pb.time" .CreatedAt}}</td>
+            <td class="pb-mono app-nowrap">{{if .ExpiresAt}}{{template "pb.time" .ExpiresAt}}{{else}}never{{end}}</td>
             <td class="pb-cell-actions">
               {{template "row.actions" (dict "id" (print "item-" .ID) "name" .Name "items" (list
                 (dict "label" "Open" "icon" "link-external" "href" .URL)
@@ -36,7 +36,7 @@
             </td>
           </tr>
         {{else}}
-          {{template "page.emptyrow" (dict "cols" 7 "icon" "search" "title" "Nothing matches" "body" "Search looks at names, links and link targets." "action" (dict "label" "Clear filters" "href" "/admin/content"))}}
+          {{template "page.emptyrow" (dict "cols" 8 "icon" "search" "title" "Nothing matches" "body" "Search looks at names, links and link targets." "action" (dict "label" "Clear filters" "href" "/admin/content"))}}
         {{end}}
         </tbody>
       </table>

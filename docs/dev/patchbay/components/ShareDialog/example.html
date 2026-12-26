@@ -7,7 +7,7 @@
 <!-- Set data-edge="hard" on <html> for the hard variant. pb-theme-boot.js picks the theme: the saved choice, else data-theme-default, else the system. -->
 <dialog class="pb-dialog pb-share pb-demo-dialog-2" data-share open aria-labelledby="sh-t">
   <div class="pb-dialog__head"><div class="pb-share__item"><span class="pb-files__icon"><img src="../../media/thumb-1.jpg" alt="" width="240" height="160" loading="lazy"></span><div><h3 class="pb-dialog__title" id="sh-t">Share “Rack rebuild”</h3><p class="pb-dialog__sub">6 images · 18.2 MB</p></div></div></div>
-  <div class="pb-dialog__body pb-demo-display-grid-gap-16">
+  <div class="pb-dialog__body pb-stack pb-stack--sm">
     <section class="pb-share__sec"><h4>link</h4>
       <span class="pb-input"><span class="pb-icon pb-icon--link"></span><input readonly value="https://snap.lab.home/s/k7Qe2" data-share-link aria-label="Share link"><button type="button" class="pb-input__btn" data-share-qr aria-expanded="false" aria-label="Show QR code"><span class="pb-icon pb-icon--qr"></span></button><button type="button" class="pb-input__action" data-share-copy><span class="pb-icon pb-icon--copy"></span><span>Copy</span></button></span>
       <div class="pb-share__qr pb-demo-justify-self-center" hidden><figure class="pb-qr pb-demo-margin-0-qr-size-140" data-qr=""><div class="pb-qr__code"></div><figcaption class="pb-qr__caption">scan to open</figcaption></figure></div>
@@ -23,7 +23,7 @@
     </section>
     <section class="pb-share__sec"><h4>people with access</h4>
       <div class="pb-share__invite"><span class="pb-input"><span class="pb-icon pb-icon--user"></span><input placeholder="username or email" data-share-invite aria-label="Invite by username or email" autocomplete="off"></span><span class="pb-select"><select data-share-role aria-label="Access for new person"><option value="view">can view</option><option value="edit">can edit</option></select></span><button type="button" class="pb-btn" data-share-add>Invite</button></div>
-      <p class="pb-field__help pb-demo-color-down-margin-4-0-0" data-share-err hidden></p>
+      <p class="pb-field__error" data-share-err hidden></p>
       <ul class="pb-share__people">
         <li data-who="riley"><div class="pb-person"><span class="pb-avatar pb-avatar--sm" data-avatar data-name="Riley"></span><span><span class="pb-person__name">riley</span><span class="pb-person__meta">you</span></span></div><span class="pb-item__meta">owner</span><span></span></li>
         <li data-who="alex"><div class="pb-person"><span class="pb-avatar pb-avatar--sm" data-avatar data-name="Alex Rivera"></span><span><span class="pb-person__name">alex</span><span class="pb-person__meta">opened 2 h ago</span></span></div><span class="pb-select pb-select--sm"><select aria-label="Access for alex"><option value="view" selected>can view</option><option value="edit">can edit</option></select></span><button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" data-share-remove aria-label="Remove alex"><span class="pb-icon pb-icon--close"></span></button></li>

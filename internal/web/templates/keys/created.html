@@ -1,8 +1,8 @@
 {{/* A new API key: shown once, so a real CopyField (masked, with reveal). */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" $d.Key.Name "crumbs" (list (dict "label" "Settings" "href" "/settings/profile") (dict "label" "API keys" "href" "/settings/keys") (dict "label" $d.Key.Name)))}}
-  <div class="app-stack app-form-col">
+  <div class="pb-stack pb-stack--sm app-form-col">
     {{template "pb.notice" (dict "status" "warn" "title" "Copy it now; it can't be shown again.")}}
     {{template "pb.copy" (dict "label" "key" "value" $d.Token "id" "key-token" "private" true "secret" true "icon" "key")}}
     <div class="pb-card"><dl class="pb-dl">

@@ -14,7 +14,7 @@ An ACTION is a dict used by page.head, page.empty and page.result:
   label   button text (sentence case); with iconOnly, the aria-label
   icon    kit icon name (optional)
   href    a link (a.pb-btn); otherwise a button
-  dialog  id of a <dialog> the button opens (data-dialog-open)
+  dialog  id of a <dialog> the button opens (data-pb-open)
   popover id of a [popover] the button toggles (popovertarget)
   post    URL: a POST form whose submit button is the action
   fields  with post: list of dict name value, sent as hidden inputs
@@ -35,7 +35,7 @@ A list of ACTIONs may hold false for an action left out:
   (list (and .CanReset (dict …)) (or (and .Active (dict …)) (dict …)))
 */}}
 
-{{define "page.action"}}{{$c := "pb-btn"}}{{if .primary}}{{$c = print $c " pb-btn--primary"}}{{end}}{{if .danger}}{{$c = print $c " pb-btn--danger"}}{{end}}{{if .ghost}}{{$c = print $c " pb-btn--ghost"}}{{end}}{{if .small}}{{$c = print $c " pb-btn--sm"}}{{end}}{{if .iconOnly}}{{$c = print $c " pb-btn--icon"}}{{end}}{{if .post}}<form method="post" action="{{.post}}">{{range .fields}}<input type="hidden" name="{{.name}}" value="{{.value}}">{{end}}<button type="submit" class="{{$c}}"{{with .id}} id="{{.}}"{{end}}{{with .name}} name="{{.}}"{{end}}{{with .value}} value="{{.}}"{{end}}{{with .confirm}} data-confirm="{{.title}}"{{with .body}} data-confirm-body="{{.}}"{{end}}{{with .action}} data-confirm-ok="{{.}}"{{end}}{{with .text}} data-confirm-type="{{.}}"{{end}}{{if not .safe}} data-confirm-variant="danger"{{end}}{{if not .reversible}} disabled data-confirm-enable{{end}}{{end}}{{attrs .attrs}}{{if .iconOnly}} aria-label="{{.label}}"{{end}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{if not .iconOnly}}{{.label}}{{end}}</button></form>{{else if .href}}<a class="{{$c}}" href="{{.href}}"{{with .id}} id="{{.}}"{{end}}{{if .download}} download{{end}}{{attrs .attrs}}{{if .iconOnly}} aria-label="{{.label}}"{{end}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{if not .iconOnly}}{{.label}}{{end}}</a>{{else}}<button type="button" class="{{$c}}"{{with .id}} id="{{.}}"{{end}}{{with .dialog}} data-dialog-open="{{.}}"{{end}}{{with .popover}} popovertarget="{{.}}"{{end}}{{attrs .attrs}}{{if .iconOnly}} aria-label="{{.label}}"{{end}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{if not .iconOnly}}{{.label}}{{end}}</button>{{end}}{{end}}
+{{define "page.action"}}{{$c := "pb-btn"}}{{if .primary}}{{$c = print $c " pb-btn--primary"}}{{end}}{{if .danger}}{{$c = print $c " pb-btn--danger"}}{{end}}{{if .ghost}}{{$c = print $c " pb-btn--ghost"}}{{end}}{{if .small}}{{$c = print $c " pb-btn--sm"}}{{end}}{{if .iconOnly}}{{$c = print $c " pb-btn--icon"}}{{end}}{{if .post}}<form method="post" action="{{.post}}">{{range .fields}}<input type="hidden" name="{{.name}}" value="{{.value}}">{{end}}<button type="submit" class="{{$c}}"{{with .id}} id="{{.}}"{{end}}{{with .name}} name="{{.}}"{{end}}{{with .value}} value="{{.}}"{{end}}{{with .confirm}} data-confirm="{{.title}}"{{with .body}} data-confirm-body="{{.}}"{{end}}{{with .action}} data-confirm-ok="{{.}}"{{end}}{{with .text}} data-confirm-type="{{.}}"{{end}}{{if not .safe}} data-confirm-variant="danger"{{end}}{{if not .reversible}} disabled data-confirm-enable{{end}}{{end}}{{attrs .attrs}}{{if .iconOnly}} aria-label="{{.label}}"{{end}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{if not .iconOnly}}{{.label}}{{end}}</button></form>{{else if .href}}<a class="{{$c}}" href="{{.href}}"{{with .id}} id="{{.}}"{{end}}{{if .download}} download{{end}}{{attrs .attrs}}{{if .iconOnly}} aria-label="{{.label}}"{{end}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{if not .iconOnly}}{{.label}}{{end}}</a>{{else}}<button type="button" class="{{$c}}"{{with .id}} id="{{.}}"{{end}}{{with .dialog}} data-pb-open="#{{.}}"{{end}}{{with .popover}} popovertarget="{{.}}"{{end}}{{attrs .attrs}}{{if .iconOnly}} aria-label="{{.label}}"{{end}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{if not .iconOnly}}{{.label}}{{end}}</button>{{end}}{{end}}
 
 {{/*
 page.head: the page header (kit pb-pagehead). The primary action always
@@ -74,7 +74,7 @@ div open after the listed actions; put the extra markup next, then
 {{define "page.head.close"}}</div>
 </header>{{end}}
 
-{{define "page.head.top"}}<header class="pb-pagehead app-pagehead">
+{{define "page.head.top"}}<header class="pb-pagehead">
 {{with .crumbs}}<nav class="pb-crumbs app-crumbs" aria-label="Breadcrumb"><ol>{{$n := len .}}{{range $i, $c := .}}<li>{{if eq (add $i 1) $n}}<span aria-current="page">{{$c.label}}</span>{{else}}<a href="{{$c.href}}">{{$c.label}}</a>{{end}}</li>{{end}}</ol></nav>{{end}}
 <h1 class="pb-pagehead__title app-pagehead__title">{{.title}}{{with .badge}} {{template "pb.badge" .}}{{end}}{{with .note}} <span class="pb-person__meta app-title-note">{{.}}</span>{{end}}</h1>
 {{with .desc}}<p class="pb-pagehead__desc">{{.}}</p>{{end}}{{with .meta}}<p class="pb-pagehead__meta"><span{{attrs $.metaAttrs}}>{{range $i, $m := .}}{{if $i}} · {{end}}{{if eq (printf "%T" $m) "map[string]interface {}"}}{{with $m.label}}{{.}} {{end}}{{template "pb.time" $m.time}}{{else}}{{$m}}{{end}}{{end}}</span></p>{{end}}{{end}}
@@ -202,6 +202,7 @@ action, then the overflow menu (kit Menu, aligned to the end).
              copy     a value to copy
              action   a data-row-action value: a button a page script
                       handles (js/dashboard.js)
+             dialog   id of a <dialog> the item opens (data-pb-open)
              post     URL of a plain POST
              fields   with post: list of dict name value (hidden inputs)
              name, value   with post: sent with the button
@@ -209,7 +210,7 @@ action, then the overflow menu (kit Menu, aligned to the end).
                       danger item that asks first; give post too
              danger   true for the danger style
              attrs    extra attributes (dict) for the link or button:
-                      hx-get, hx-target, data-dialog-open
+                      hx-get, hx-target, data-pb-open
   Danger items go last; a separator goes before the first one when
   other items come before it. The menu is role=menu (named "Actions for
   <name>") and every item role=menuitem; app.js moves focus with the
@@ -222,7 +223,7 @@ Example:
 {{define "row.actions"}}<div class="app-row-actions">{{with .inline}}{{if .copy}}<button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" data-copy-value="{{.copy}}" aria-label="{{.label}}">{{template "pb.icon" (or .icon "copy")}}</button>{{else}}{{template "page.action" (dict "label" .label "icon" .icon "href" .href "dialog" .dialog "popover" .popover "attrs" .attrs "ghost" true "small" true "iconOnly" true)}}{{end}}{{end}}{{if .items}}<button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" popovertarget="{{.id}}-menu" aria-haspopup="menu" aria-label="Actions for {{.name}}">{{template "pb.icon" "more"}}</button>
 <div class="pb-menu app-menu" role="menu" id="{{.id}}-menu" popover data-align="end" aria-label="Actions for {{.name}}">{{$sep := false}}{{$any := false}}{{range .items}}{{if .}}{{if and (or .danger .confirm) (not $sep)}}{{$sep = true}}{{if $any}}<hr class="pb-menu__sep">{{end}}{{end}}{{$any = true}}{{template "row.item" .}}{{end}}{{end}}</div>{{end}}</div>{{end}}
 
-{{define "row.item"}}{{$c := "pb-menu__item"}}{{if .danger}}{{$c = "pb-menu__item pb-menu__item--danger"}}{{end}}{{if .confirm}}{{template "confirm" (dict "label" .label "icon" .icon "post" .post "fields" .fields "name" .name "value" .value "variant" "menu" "title" .confirm.title "body" .confirm.body "action" .confirm.action "text" .confirm.text "reversible" .confirm.reversible)}}{{else if .href}}<a class="{{$c}}" role="menuitem" href="{{.href}}"{{if .newTab}} target="_blank" rel="noopener"{{end}}{{attrs .attrs}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{.label}}</a>{{else if .copy}}<button type="button" class="{{$c}}" role="menuitem" data-copy-value="{{.copy}}">{{with .icon}}{{template "pb.icon" .}}{{end}}<span>{{.label}}</span></button>{{else if .action}}<button type="button" class="{{$c}}" role="menuitem" data-row-action="{{.action}}"{{attrs .attrs}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{.label}}</button>{{else if .post}}<form method="post" action="{{.post}}">{{range .fields}}<input type="hidden" name="{{.name}}" value="{{.value}}">{{end}}<button type="submit" class="{{$c}}" role="menuitem"{{with .name}} name="{{.}}"{{end}}{{with .value}} value="{{.}}"{{end}}{{attrs .attrs}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{.label}}</button></form>{{end}}{{end}}
+{{define "row.item"}}{{$c := "pb-menu__item"}}{{if .danger}}{{$c = "pb-menu__item pb-menu__item--danger"}}{{end}}{{if .confirm}}{{template "confirm" (dict "label" .label "icon" .icon "post" .post "fields" .fields "name" .name "value" .value "variant" "menu" "title" .confirm.title "body" .confirm.body "action" .confirm.action "text" .confirm.text "reversible" .confirm.reversible)}}{{else if .href}}<a class="{{$c}}" role="menuitem" href="{{.href}}"{{if .newTab}} target="_blank" rel="noopener"{{end}}{{attrs .attrs}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{.label}}</a>{{else if .copy}}<button type="button" class="{{$c}}" role="menuitem" data-copy-value="{{.copy}}">{{with .icon}}{{template "pb.icon" .}}{{end}}<span>{{.label}}</span></button>{{else if .action}}<button type="button" class="{{$c}}" role="menuitem" data-row-action="{{.action}}"{{attrs .attrs}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{.label}}</button>{{else if .dialog}}<button type="button" class="{{$c}}" role="menuitem" data-pb-open="#{{.dialog}}">{{with .icon}}{{template "pb.icon" .}}{{end}}{{.label}}</button>{{else if .post}}<form method="post" action="{{.post}}">{{range .fields}}<input type="hidden" name="{{.name}}" value="{{.value}}">{{end}}<button type="submit" class="{{$c}}" role="menuitem"{{with .name}} name="{{.}}"{{end}}{{with .value}} value="{{.}}"{{end}}{{attrs .attrs}}>{{with .icon}}{{template "pb.icon" .}}{{end}}{{.label}}</button></form>{{end}}{{end}}
 
 {{/*
 media.tile: the one tile of the dashboard grid and the album gallery
@@ -230,7 +231,7 @@ media.tile: the one tile of the dashboard grid and the album gallery
   href     where the tile opens
   thumb    thumbnail URL; without it, the type icon
   icon     kit icon for the type when there is no thumb (default "file")
-  preview  teaser URL: hovering or focusing plays it over the thumb (the kit teaser, data-teaser)
+  preview  teaser URL: hovering the tile or focusing its link plays it over the thumb (the kit teaser, data-teaser)
   name     the item's name (mid-truncated in CSS)
   type     lowercase type word ("image", "text")
   size     human size ("4.1 MB")
@@ -242,8 +243,8 @@ Example:
   {{template "media.tile" (dict "href" "/a1b2" "thumb" "/a1b2/thumb" "name" "rack.png"
      "type" "image" "size" "4.1 MB" "visibility" "unlisted" "password" true)}}
 */}}
-{{define "media.tile"}}<article class="pb-media pb-media--compact app-mtile">
-<a class="pb-media__frame{{if or (not .thumb) .media}} pb-media__frame--icon{{end}}" href="{{.href}}"{{with .preview}} data-teaser="{{.}}"{{end}} tabindex="-1" aria-hidden="true">{{template "media.thumb" (dict "id" .id "state" .media "thumb" .thumb "icon" .icon)}}</a>
+{{define "media.tile"}}<article class="pb-media pb-media--compact app-mtile"{{with .preview}} data-teaser="{{.}}"{{end}}>
+<a class="pb-media__frame{{if or (not .thumb) .media}} pb-media__frame--icon{{end}}" href="{{.href}}" tabindex="-1" aria-hidden="true">{{template "media.thumb" (dict "id" .id "state" .media "thumb" .thumb "icon" .icon)}}</a>
 <div class="pb-media__body">
   <div class="pb-media__head"><a class="pb-media__name" href="{{.href}}" title="{{.name}}">{{.name}}</a></div>
   <p class="pb-media__sub">{{.type}}{{with .size}} · {{.}}{{end}}</p>

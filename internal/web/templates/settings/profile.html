@@ -2,7 +2,7 @@
      quota ring links to #usage), drawn with the stats.* partials from an
      accounts.UsageView that internal/app builds. */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Profile")}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
   {{with $d.Error}}{{template "pb.notice" (dict "status" "down" "title" .)}}{{end}}
@@ -46,7 +46,7 @@
 
       {{with $d.Usage}}
       <section id="usage"><h2>Usage</h2>
-        <div class="app-stack app-stack--sm">
+        <div class="pb-stack pb-stack--xs">
           {{template "stats.tiles" .Tiles}}
           <div class="pb-dash">
             <section class="pb-dash__panel" data-span="6" aria-labelledby="usage-storage"><div class="pb-dash__head"><h3 id="usage-storage">Storage</h3><a class="pb-link" href="/dashboard">Open dashboard</a></div>

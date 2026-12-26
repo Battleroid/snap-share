@@ -5,6 +5,7 @@
 <style>body{margin:0;padding:32px}</style></head>
 <body class="pb">
 <!-- Set data-edge="hard" on <html> for the hard variant. pb-theme-boot.js picks the theme: the saved choice, else data-theme-default, else the system. -->
+<div class="pb-stack">
 <form class="pb-form" data-section>
   <fieldset class="pb-fieldset"><legend>Access</legend>
     <div class="pb-inline">
@@ -14,7 +15,7 @@
     <span class="pb-field__help">Admins can manage users and shares.</span>
   </fieldset>
 </form>
-<form class="pb-form pb-demo-margin-top-20" data-section>
+<form class="pb-form" data-section>
   <fieldset class="pb-fieldset"><legend>Limits</legend>
     <p class="pb-fieldset__desc">Per-user limits. Leave empty to use the site default.</p>
     <div class="pb-form__row">
@@ -25,11 +26,12 @@
     <div class="pb-fieldset__foot"><span class="pb-foot__status">No changes</span><button type="reset" class="pb-btn pb-btn--ghost" disabled>Discard</button><button class="pb-btn pb-btn--primary" disabled>Save limits</button></div>
   </fieldset>
 </form>
-<form class="pb-card pb-demo-margin-top-20" data-section>
+<form class="pb-card" data-section>
   <div class="pb-card__head"><h3 class="pb-card__title">Danger zone</h3></div>
   <p class="pb-demo-card-1">Removes the user, their shares and 18.2 GB of files.</p>
   <div class="pb-card__foot"><span class="pb-foot__status">Cannot be undone.</span><button type="submit" class="pb-btn pb-btn--danger" data-confirm="Delete user riley?" data-confirm-body="Removes their 12 shares and 18.2 GB of files. This cannot be undone." data-confirm-ok="Delete user" data-confirm-type="riley"><span class="pb-icon pb-icon--trash"></span>Delete user</button></div>
 </form>
+</div>
 <script>
 /* Patchbay core: escaping, CSP-safe styling, delegated document listeners, placement, and the pbInit() hook registry. */
 function pbEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
@@ -532,11 +534,13 @@ function pbNotice(o){o=o||{};var v=o.variant||o.status||'info',b=o.bodyHTML!=nul
   return '<div class="pb-notice"'+(v!=='info'?' data-status="'+pbEsc(v)+'"':'')+' role="'+(v==='down'?'alert':'status')+'"><span class="pb-icon pb-icon--status-'+pbEsc(v)+'"></span>'+(o.title?'<p class="pb-notice__title">'+pbEsc(o.title)+'</p>':'')+
     (b?'<p class="pb-notice__body">'+b+'</p>':'')+(acts?'<div class="pb-notice__actions">'+acts+'</div>':'')+(o.dismissible?'<button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" data-x aria-label="'+pbEsc(pbStrings.dismiss)+'"><span class="pb-icon pb-icon--close"></span></button>':'')+'</div>';}
 /* pbNoticeInto(container, opts): replaces the container's content with the notice (opts.append: add it after what is there) and returns the .pb-notice element.
-   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container. */
+   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container.
+   A container marked hidden (an empty slot in a pb-stack takes no space) is shown with the notice, and hidden again once it is empty and focus has left it. */
 function pbNoticeInto(c,o){o=o||{};var t=document.createElement('template');t.innerHTML=pbNotice(Object.assign({},o,o.body&&o.body.nodeType?{body:''}:{})).trim();var n=t.content.firstElementChild;
   if(o.body&&o.body.nodeType){var p=document.createElement('p');p.className='pb-notice__body';p.appendChild(o.body);var at=n.querySelector('.pb-notice__actions,[data-x]');n.insertBefore(p,at);}
-  if(!o.append)c.replaceChildren();c.appendChild(n);
-  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();}return;}
+  if(!o.append)c.replaceChildren();c.appendChild(n);if(c.hidden){c.hidden=false;c.__pbSlot=true;}
+  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();
+      if(c.__pbSlot&&!c.children.length){if(document.activeElement!==c)c.hidden=true;else c.addEventListener('focusout',function h(){c.removeEventListener('focusout',h);if(!c.children.length)c.hidden=true;});}}return;}
     var a=b.dataset.i!=null&&(o.actions||[])[+b.dataset.i];if(a&&a.onClick)a.onClick(e,n);});
   return n;}
 

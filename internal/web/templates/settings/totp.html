@@ -2,7 +2,7 @@
      pending secret as a QR code and as text, and a code from it to confirm.
      The recovery codes come after this step, on Security. */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Set up an authenticator app" "crumbs" (list (dict "label" "Settings" "href" "/settings/profile") (dict "label" "Security" "href" "/settings/security") (dict "label" "Authenticator app")))}}
   <form class="pb-form app-form-col" method="post" action="/settings/security/totp/confirm" autocomplete="off">
     <fieldset class="pb-fieldset">

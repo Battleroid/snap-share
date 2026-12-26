@@ -2,7 +2,7 @@
 
 {{/* The details card, the file index (jump links), then a CodeArea per file. */}}
 {{define "content"}}{{$v := .Data}}
-<div class="app-page app-share app-gist">
+<div class="pb-stack app-share app-gist">
   {{template "share.details" (dict "name" $v.Name "owner" $v.Owner "visibility" $v.Item.Visibility "password" $v.Password "url" $v.PageURL "details" $v.Details
      "actions" (list
        (dict "label" "Download zip" "icon" "download" "href" $v.DownloadURL "primary" true "small" true)

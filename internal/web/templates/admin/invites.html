@@ -1,11 +1,11 @@
 {{define "content"}}{{$d := .Data}}{{$n := len $d.Invites}}{{$hasErr := gt (len $d.Errors) 0}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Invites" "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Invites"))
      "actions" (list (dict "label" "New invite" "icon" "plus" "dialog" "new-invite" "primary" true)))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
   {{if $d.Closed}}{{template "pb.notice" (dict "status" "warn" "title" "Sign-up is closed, so invite links do not work.")}}{{end}}
   {{with $d.NewLink}}
-  <div class="app-stack app-stack--sm">
+  <div class="pb-stack pb-stack--xs">
     {{template "pb.notice" (dict "status" $d.NewStatus "title" $d.NewTitle "body" $d.NewBody)}}
     {{template "pb.copy" (dict "label" "Invite link" "value" . "id" "invite-link" "private" true "icon" "link")}}
   </div>
@@ -22,17 +22,17 @@
       </div>
       <button class="pb-btn pb-btn--sm" type="submit" data-autosubmit-button>Show</button>
     </form>
-    <div class="pb-tablescroll">
+    <div class="pb-tablescroll" data-stack>
       <table class="pb-table">
-        {{if $d.Invites}}<thead><tr><th>Invite</th><th>Status</th><th class="pb-num app-hide-sm">Uses</th><th class="app-hide-sm">Expires</th><th class="app-hide-sm">Created by</th><th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>{{end}}
+        {{if $d.Invites}}<thead><tr><th>Invite</th><th>Status</th><th class="pb-num">Uses</th><th>Expires</th><th>Created by</th><th class="pb-cell-actions"><span class="pb-sr">Actions</span></th></tr></thead>{{end}}
         <tbody>
         {{range $d.Invites}}
           <tr{{if not .Active}} class="app-row-muted"{{end}}>
-            <td class="app-nowrap app-cell-fill"><span class="app-pname">{{if .Label}}<span class="pb-truncate" title="{{.Label}}">{{.Label}}</span>{{with .Email}}<span class="pb-mono app-quiet app-hide-sm">{{.}}</span>{{end}}{{else if .Email}}<span class="pb-mono pb-truncate" title="{{.Email}}">{{.Email}}</span>{{else}}<span class="app-quiet">anyone with the link</span>{{end}}{{if eq (print .Role) "admin"}}{{template "pb.badge" (dict "status" "info" "text" "admin")}}{{end}}</span></td>
+            <td class="app-nowrap app-cell-fill"><span class="app-pname">{{if .Label}}<span class="pb-truncate" title="{{.Label}}">{{.Label}}</span>{{with .Email}}<span class="pb-mono app-quiet">{{.}}</span>{{end}}{{else if .Email}}<span class="pb-mono pb-truncate" title="{{.Email}}">{{.Email}}</span>{{else}}<span class="app-quiet">anyone with the link</span>{{end}}{{if eq (print .Role) "admin"}}{{template "pb.badge" (dict "status" "info" "text" "admin")}}{{end}}</span></td>
             <td class="app-nowrap">{{if .Done}}{{template "pb.status" (dict "status" .Done "text" .Status)}}{{else if .Badge}}<span{{with .MailError}} title="{{.}}"{{end}}>{{template "pb.badge" (dict "status" .Badge "text" .Status)}}</span>{{else}}{{.Status}}{{end}}{{if .NoLink}} <span class="app-quiet">· link not stored</span>{{end}}</td>
-            <td class="pb-num pb-mono app-nowrap app-hide-sm">{{.Uses}} / {{.MaxUses}}</td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{template "pb.time" .ExpiresAt}}</td>
-            <td class="pb-mono app-nowrap app-hide-sm">{{or .CreatedByName "cli"}}</td>
+            <td class="pb-num pb-mono app-nowrap">{{.Uses}} / {{.MaxUses}}</td>
+            <td class="pb-mono app-nowrap">{{template "pb.time" .ExpiresAt}}</td>
+            <td class="pb-mono app-nowrap">{{or .CreatedByName "cli"}}</td>
             <td class="pb-cell-actions">{{$back := list (dict "name" "back" "value" $d.Back)}}{{if .Active}}{{template "row.actions" (dict "id" (print "invite-" .ID) "name" .Name "items" (list
               (and .CopyLink (dict "label" "Copy link" "icon" "copy" "post" (print "/admin/invites/" .ID "/link") "attrs" (dict "data-invite-link" .Name)))
               (dict "label" "Revoke…" "icon" "trash" "post" (print "/admin/invites/" .ID "/revoke") "fields" $back

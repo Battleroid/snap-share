@@ -5,7 +5,8 @@
 <style>body{margin:0;padding:32px}</style></head>
 <body class="pb">
 <!-- Set data-edge="hard" on <html> for the hard variant. pb-theme-boot.js picks the theme: the saved choice, else data-theme-default, else the system. -->
-<div class="pb-tablewrap" data-bulk data-bulk-total="248">
+<div class="pb-stack">
+<div class="pb-stack pb-stack--xs"><div class="pb-tablewrap" data-bulk data-bulk-total="248">
   <div class="pb-tablescroll">
   <table class="pb-table">
     <thead><tr><th class="pb-cell-check"><input type="checkbox" class="pb-check" aria-label="Select all" data-all></th><th>Container</th><th>Image</th><th>Status</th><th class="pb-num">CPU</th></tr></thead>
@@ -30,8 +31,8 @@
   </div>
   <input type="hidden" name="select" value="all-matching" data-bulk-matching-field disabled>
 </div>
-<p class="pb-note pb-demo-margin-8-0-0" data-bulk-out>Select rows to show the bar. Shift+click or Shift+Space selects a range; check the header box to offer all 248 matching. Esc clears.</p>
-<div class="pb-tablewrap" data-bulk data-bulk-total="40">
+<p class="pb-note" data-bulk-out>Select rows to show the bar. Shift+click or Shift+Space selects a range; check the header box to offer all 248 matching. Esc clears.</p></div>
+<div class="pb-stack pb-stack--xs"><div class="pb-tablewrap" data-bulk data-bulk-total="40">
   <label class="pb-bulkall"><input type="checkbox" class="pb-check" aria-label="Select all photos" data-all> Select all</label>
   <ul class="pb-bulkgrid" aria-label="Photos">
     <li data-bulk-item tabindex="0"><input type="checkbox" class="pb-check" data-row aria-label="Select rack-front.jpg"><span class="pb-table__name">rack-front.jpg</span></li>
@@ -51,7 +52,8 @@
   </div>
   <input type="hidden" name="select" value="all-matching" data-bulk-matching-field disabled>
 </div>
-<p class="pb-note" data-bulk-out>Tiles take focus: Space toggles one, Shift+Space the range.</p>
+<p class="pb-note" data-bulk-out>Tiles take focus: Space toggles one, Shift+Space the range.</p></div>
+</div>
 <script>
 /* Patchbay core: escaping, CSP-safe styling, delegated document listeners, placement, and the pbInit() hook registry. */
 function pbEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
@@ -470,11 +472,13 @@ function pbNotice(o){o=o||{};var v=o.variant||o.status||'info',b=o.bodyHTML!=nul
   return '<div class="pb-notice"'+(v!=='info'?' data-status="'+pbEsc(v)+'"':'')+' role="'+(v==='down'?'alert':'status')+'"><span class="pb-icon pb-icon--status-'+pbEsc(v)+'"></span>'+(o.title?'<p class="pb-notice__title">'+pbEsc(o.title)+'</p>':'')+
     (b?'<p class="pb-notice__body">'+b+'</p>':'')+(acts?'<div class="pb-notice__actions">'+acts+'</div>':'')+(o.dismissible?'<button type="button" class="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm" data-x aria-label="'+pbEsc(pbStrings.dismiss)+'"><span class="pb-icon pb-icon--close"></span></button>':'')+'</div>';}
 /* pbNoticeInto(container, opts): replaces the container's content with the notice (opts.append: add it after what is there) and returns the .pb-notice element.
-   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container. */
+   Also takes a Node as body, and an action's onClick(event, notice); dismissing removes it and moves focus to the container.
+   A container marked hidden (an empty slot in a pb-stack takes no space) is shown with the notice, and hidden again once it is empty and focus has left it. */
 function pbNoticeInto(c,o){o=o||{};var t=document.createElement('template');t.innerHTML=pbNotice(Object.assign({},o,o.body&&o.body.nodeType?{body:''}:{})).trim();var n=t.content.firstElementChild;
   if(o.body&&o.body.nodeType){var p=document.createElement('p');p.className='pb-notice__body';p.appendChild(o.body);var at=n.querySelector('.pb-notice__actions,[data-x]');n.insertBefore(p,at);}
-  if(!o.append)c.replaceChildren();c.appendChild(n);
-  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();}return;}
+  if(!o.append)c.replaceChildren();c.appendChild(n);if(c.hidden){c.hidden=false;c.__pbSlot=true;}
+  n.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!n.contains(b))return;if(b.hasAttribute('data-x')){n.remove();if(c.isConnected){if(c.tabIndex<0&&!c.hasAttribute('tabindex'))c.tabIndex=-1;c.focus();
+      if(c.__pbSlot&&!c.children.length){if(document.activeElement!==c)c.hidden=true;else c.addEventListener('focusout',function h(){c.removeEventListener('focusout',h);if(!c.children.length)c.hidden=true;});}}return;}
     var a=b.dataset.i!=null&&(o.actions||[])[+b.dataset.i];if(a&&a.onClick)a.onClick(e,n);});
   return n;}
 

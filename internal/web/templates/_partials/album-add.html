@@ -17,7 +17,7 @@ choice on one line (js/upload.js adds them to the prompt).
 {{define "album.add"}}{{$sel := .selected}}<dialog class="pb-dialog" id="{{.id}}" aria-labelledby="{{.id}}-title">
   <form method="dialog" data-bulk-form="album">
     {{template "dialog.head" (dict "title" "Add to album" "id" (print .id "-title"))}}
-    <div class="pb-dialog__body app-stack">
+    <div class="pb-dialog__body pb-stack pb-stack--sm">
       <p>{{if .single}}Its own link and settings stay as they are.{{else}}<span data-count></span>. Their own links and settings stay as they are.{{end}}</p>
       <div class="pb-field"><label class="pb-field__label" for="{{.id}}-select">album</label>
         <span class="pb-select"><select id="{{.id}}-select" name="album_id" data-album-select>{{range .options}}<option value="{{.Value}}"{{if and $sel (eq .Value $sel)}} selected{{end}}>{{.Label}}</option>{{end}}<option value="new"{{if not .options}} selected{{end}}>New album</option></select></span></div>

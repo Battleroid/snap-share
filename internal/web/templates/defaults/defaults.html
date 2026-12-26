@@ -2,7 +2,7 @@
      (internal/items/pages.go). The naming options have detail, so they are
      ChoiceCards; the preview line is js/settings.js. */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Defaults" "crumbs" (list (dict "label" "Settings" "href" "/settings/profile") (dict "label" "Defaults")) "desc" "What a new item gets unless you change it when sharing.")}}
   {{with $d.Error}}{{template "pb.notice" (dict "status" "down" "title" .)}}{{end}}
   <div class="pb-settings app-settings">
@@ -22,7 +22,7 @@
           <div class="app-naming">
             <label class="pb-field app-naming__length" data-random-length><span class="pb-field__label">random length</span>
               <span class="pb-input"><input type="number" name="random_length" min="10" max="32" step="1" value="{{$d.Prefs.RandomLength}}" required><button type="button" class="pb-input__btn" data-dec aria-label="Decrease">{{template "pb.icon" "minus"}}</button><button type="button" class="pb-input__btn" data-inc aria-label="Increase">{{template "pb.icon" "plus"}}</button></span></label>
-            <div class="pb-field app-naming__preview" data-naming-preview-line hidden><span class="pb-field__label">Preview</span><output class="pb-output pb-mono" data-naming-preview></output></div>
+            <div class="pb-field app-naming__preview" data-naming-preview-line hidden><label class="pb-field__label" for="naming-preview">Preview</label><output class="pb-output pb-mono" id="naming-preview" data-naming-preview></output></div>
           </div>
           <div class="app-group">
             <h3 class="pb-eyebrow">Sharing</h3>
@@ -43,12 +43,12 @@
       <section id="embeds"><h2>Embeds</h2>
         <fieldset class="pb-fieldset"><legend class="pb-sr">Embeds</legend>
           <div class="app-embeds">
-            <div class="app-stack">
+            <div class="pb-stack pb-stack--sm">
               <div class="pb-form__row">
                 {{template "pb.field" (dict "label" "Site name in embeds" "name" "embed_title" "value" $d.Prefs.EmbedTitle "maxlength" 120 "autocomplete" "off" "placeholder" $d.SiteName "help" "The small line above the item's title in Discord and Slack previews. Empty uses snap's name.")}}
-                <label class="pb-field"><span class="pb-field__label">Embed colour</span>
-                  <span class="pb-input" data-colorfield><button type="button" class="pb-input__swatch" aria-label="Choose colour" aria-haspopup="dialog"></button><input name="embed_color" value="{{$d.Prefs.EmbedColor}}" placeholder="#1f3fd6" maxlength="7" pattern="#[0-9a-fA-F]{6}" autocomplete="off" spellcheck="false" aria-label="Hex colour"></span>
-                  <span class="pb-field__help">Empty uses the site's colour.</span></label>
+                <div class="pb-field"><label class="pb-field__label" for="embed-color">Embed color</label>
+                  <span class="pb-input" data-colorfield><button type="button" class="pb-input__swatch" aria-label="Choose color" aria-haspopup="dialog"></button><input id="embed-color" name="embed_color" value="{{$d.Prefs.EmbedColor}}" placeholder="#1f3fd6" maxlength="7" pattern="#[0-9a-fA-F]{6}" autocomplete="off" spellcheck="false" aria-describedby="embed-color-help"></span>
+                  <span class="pb-field__help" id="embed-color-help">Empty uses the site's color.</span></div>
               </div>
             </div>
             <div class="app-embed" data-embed-preview data-site-default="{{$d.SiteName}}" aria-hidden="true"><span class="app-embed__bar"></span><span class="app-embed__body"><span class="app-embed__site" data-embed-site></span><span class="app-embed__title">clip-2026-11-20.mp4</span></span></div>

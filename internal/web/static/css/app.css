@@ -13,7 +13,7 @@ Sections:
   1. base            body, the bare shell
   2. frames          site and auth frames, the logo
   3. header          account button and menu
-  4. utilities       app-page, app-stack, app-grow, app-end, app-center ...
+  4. utilities       app-grow, app-end, app-center ...
   5. page patterns   classes the _partials/page.html partials emit
   6..11. families    F1 auth, F2 items, F3 share, F4 settings, F5 admin, F6 stats
 */
@@ -24,9 +24,8 @@ Sections:
 
 /* ---- 2. frames ---- */
 /* layout.site: the page column under the SiteHeader. */
-.app-site { display: block; max-width: var(--size-page); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-12); box-sizing: border-box; }
+.app-site { max-width: var(--size-page); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-12); box-sizing: border-box; }
 .app-site:focus { outline: none; }
-.app-banner { margin-bottom: var(--space-6); }
 /* layout.logo: the kit logo drawn with tokens. */
 .app-logo__bg { fill: var(--accent); }
 .app-logo__ring { fill: none; stroke: var(--on-accent); stroke-width: 4; }
@@ -49,10 +48,7 @@ Sections:
 
 
 /* ---- 4. utilities ---- */
-/* A page's top-level column: page.head, then sections, 24px apart. */
-.app-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); min-width: 0; }
-.app-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; min-width: 0; }
-.app-stack--sm { gap: var(--space-2); }
+/* Columns of components are the kit's Stack: pb-stack for a page (24px apart), --sm for the parts of one task, --xs for a label and its thing. */
 .app-grow { flex: 1 1 15rem; min-width: 0; }
 .app-end { justify-content: flex-end; }
 .app-center { justify-items: center; text-align: center; }
@@ -88,8 +84,6 @@ Sections:
 .app-ok { color: var(--ok); }
 
 /* ---- 5. page patterns (_partials/page.html) ---- */
-/* page.head: the page column's gap spaces it, not the kit's margin. */
-.app-pagehead { margin-bottom: 0; }
 .app-pagehead__title { overflow-wrap: anywhere; min-width: 0; }
 /* Breadcrumbs stay on one line: the parents keep their width, the current page shortens. */
 .app-crumbs > ol { flex-wrap: nowrap; }
@@ -285,8 +279,6 @@ Sections:
 .app-album-tile { position: relative; }
 .app-album-tile .app-mtile__head .app-row-actions { position: absolute; top: var(--space-2); left: var(--space-2); z-index: 1; border-radius: var(--pb-r-sm); background: color-mix(in srgb, var(--surface) 88%, transparent); }
 .app-album-note { margin: 0; }
-/* Tiles share the row out: the kit's .pb-mediagrid caps a track at 220px and ignores --tile-min. auto-fill (not auto-fit) keeps two tiles from stretching across the page. */
-.app-album-grid, .app-dash-grid { grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr)); }
 .app-mtile__dl { flex: none; margin-inline-start: auto; }
 @media (max-width: 40rem) {
   .app-album-head { grid-template-columns: minmax(0, 1fr); }
@@ -363,6 +355,8 @@ td.app-wrap.app-wrap { /* doubled to outrank the kit's nowrap on mono cells */ w
 .app-embed__site { color: var(--ink-muted); font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-embed__title { color: var(--accent); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A setting row with a switch keeps the switch beside its label on phones too (the kit stacks it). */
+/* The sections column never grows past the page, so a wide table scrolls in its own box. */
+.app-settings > :last-child { grid-template-columns: minmax(0, 1fr); }
 .app-settings .app-setting-switch { grid-template-columns: minmax(0, 1fr) auto; }
 .app-settings .app-setting-switch > .app-setting-ctl { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
 /* ---- 10. F5 admin ---- */
@@ -391,16 +385,9 @@ td.app-wrap.app-wrap { /* doubled to outrank the kit's nowrap on mono cells */ w
 @media (max-width: 40rem) {
   .app-setting-key { display: block; }
   .app-setting-sep { display: none; }
-  /* Audit (a TableTools table, columns by data-k): actor, IP, target and details hide; a row's expanded detail keeps them. */
-  .app-audit [data-k="actor"], .app-audit [data-k="ip"], .app-audit [data-k="target"], .app-audit [data-k="details"] { display: none; }
 }
-/* Audit: the table sits in its own container, so IP and target (kept in a row's expanded detail) drop out when the table is narrower than 80rem, whatever the viewport and sidebar. */
-.app-audit { container-type: inline-size; }
 /* The last column's resize handle hangs over the table's edge and made it scroll sideways. */
 .app-audit th:last-child { overflow: hidden; }
-@container (max-width: 80rem) {
-  .app-audit [data-k="ip"], .app-audit [data-k="target"] { display: none; }
-}
 /* ---- 11. F6 stats and notifications ---- */
 /* Stats pages: stats/item, stats/user, stats/secret, and the usage partials. */
 /* A table panel's title, the size of a dashboard panel's head (pb-dash__head h3), so every panel on a stats page reads alike. */

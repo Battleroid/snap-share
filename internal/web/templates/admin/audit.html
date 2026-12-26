@@ -1,5 +1,5 @@
 {{define "content"}}{{$d := .Data}}{{$filtered := or $d.Action $d.Actor $d.From $d.To}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Audit" "meta" (list "newest first") "crumbs" (list (dict "label" "Admin" "href" "/admin") (dict "label" "Audit")))}}
   {{with $d.Error}}{{template "pb.notice" (dict "status" "down" "title" .)}}{{end}}
 

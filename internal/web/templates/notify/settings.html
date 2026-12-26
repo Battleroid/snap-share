@@ -6,7 +6,7 @@
      /settings/notifications/test (js/notify.js), which really sends, and the
      answer settles the button and toasts. */}}
 {{define "content"}}{{$d := .Data}}
-<section class="app-page">
+<section class="pb-stack">
   {{template "page.head" (dict "title" "Notifications" "crumbs" (list (dict "label" "Settings" "href" "/settings/profile") (dict "label" "Notifications")))}}
   {{with $d.Notice}}{{template "pb.flash" (dict "title" .)}}{{end}}
   {{with $d.Error}}{{template "pb.notice" (dict "status" "down" "title" .)}}{{end}}
@@ -57,7 +57,7 @@
             </tbody>
             <tfoot><tr><td><span class="pb-note">Send a test to check a channel.</span></td>{{range $d.Columns}}<td>{{if .Test}}<button type="button" class="pb-btn pb-btn--sm" data-test="{{.Name}}"{{if not .TestOK}} disabled{{end}}>Test</button>{{end}}</td>{{end}}</tr></tfoot>
           </table></div></div>
-          <div class="pb-fieldset__foot">{{template "pb.footstatus" (dict)}}<button class="pb-btn pb-btn--ghost" type="reset">Discard</button><button class="pb-btn pb-btn--primary" type="submit">Save</button></div>
+          <div class="pb-fieldset__foot app-form-foot">{{template "pb.footstatus" (dict)}}<button class="pb-btn pb-btn--ghost" type="reset">Discard</button><button class="pb-btn pb-btn--primary" type="submit">Save</button></div>
         </form>
       </section>
     </div>

@@ -45,7 +45,7 @@ export function snippetState(n) {
 // resultList is what a created paste, gist or link shows under its form: a
 // result row with the link, and the outcome for screen readers.
 export function resultList(item, done) {
-  const box = el("div", "app-stack");
+  const box = el("div", "pb-stack pb-stack--sm");
   box.append(el("p", "pb-sr", done));
   box.lastChild.setAttribute("role", "status");
   const list = el("ul", "pb-list");

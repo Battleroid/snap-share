@@ -83,7 +83,7 @@ The kit is Patchbay, soft edge, vendored in `internal/web/static/vendor/patchbay
 - No horizontal scroll at 1280 px. Merge related data into one cell (avatar, name and a "you" badge, with the email as a muted second line).
 - Names, sizes and dates never wrap; long text truncates and carries a `title`. Rows keep one height.
 - Search fills the toolbar. Toolbar controls are the small size (`pb-input--sm`, `pb-select--sm`, `pb.daterange` with `"sm" true`).
-- Under 640 px (40rem), low-priority columns hide (`.app-hide-sm`); their data stays reachable through the row menu or the detail page.
+- On phones, tables turn into labeled cards: put `data-stack` on `.pb-tablescroll`. Hide a column (`.app-hide-sm`) only when the row shows its value another way, as the Items list does in its second line.
 - No-match and empty states are a compact `page.emptyrow` with an action.
 
 **Badges.**

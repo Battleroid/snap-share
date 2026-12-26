@@ -1,8 +1,8 @@
 {{define "content"}}{{$d := .Data}}
-<section class="app-page app-composer">
+<section class="pb-stack app-composer">
   {{template "page.head" (dict "title" "New")}}
 
-  <div class="app-stack">
+  <div class="pb-stack pb-stack--sm">
   {{/* First run: no items yet. js/welcome.js shows it unless it was dismissed in this browser. */}}
   {{if not $d.Recent}}<div data-welcome hidden><div class="pb-notice" role="status"><span class="pb-icon pb-icon--status-info" aria-hidden="true"></span>
     <p class="pb-notice__title">Welcome to {{.Site.Name}}</p>
@@ -51,7 +51,7 @@
     </form>
   </div>
 
-  <div class="pb-tabpanel" role="tabpanel" id="panel-upload" aria-labelledby="tab-upload"><div class="app-stack">
+  <div class="pb-tabpanel" role="tabpanel" id="panel-upload" aria-labelledby="tab-upload"><div class="pb-stack pb-stack--sm">
     <label class="pb-drop app-drop-tall" data-drop data-max="{{$d.MaxUpload}}" data-blocked="{{$d.Blocked}}"><input type="file" multiple data-file-input>
       <span class="pb-icon pb-icon--upload pb-drop__icon" aria-hidden="true"></span>
       <span class="pb-drop__title">Drop files to share</span>
@@ -60,7 +60,7 @@
     <template data-album-fields>{{template "album.offer" (dict "options" $d.Albums)}}</template>
     <div class="app-album-offers" data-album-offers aria-live="polite"></div>
     {{/* Progress and results (js/upload.js). The queue is the kit UploadQueue: a row per file with Cancel, Retry and Remove, Cancel all, and the aggregate line. snap's uploads cannot pause, so only cancel is on. */}}
-    <div class="app-stack" data-filelist>
+    <div class="pb-stack pb-stack--sm" data-filelist>
       <section class="pb-upq app-upq" aria-label="Uploads" data-upq data-upq-controls="cancel" data-queue hidden>
         <div class="pb-upq__head"><p class="pb-upq__title" role="status"></p></div>
         <div class="pb-upq__total"><span></span></div>
@@ -75,7 +75,7 @@
     {{/* One file block makes a paste, two or more a gist. Blocks repeat the same field names; composer.js reads each block on its own and gives each copy its own language listbox id. */}}
     <form class="pb-form" data-paste-form data-validate data-mod-enter method="dialog">
       <div data-gist-title hidden>{{template "pb.field" (dict "label" "title" "name" "title" "maxlength" 200 "autocomplete" "off")}}</div>
-      <div class="app-stack" data-snippets>
+      <div class="pb-stack pb-stack--sm" data-snippets>
         <fieldset class="pb-card app-snippet" data-snippet>
           <legend hidden>file 1</legend>
           <div class="app-snippet__head">
@@ -122,7 +122,7 @@
   </div>
   {{end}}
 
-  <section class="app-stack app-stack--sm" aria-labelledby="recent-title" data-recent-section>
+  <section class="pb-stack pb-stack--xs" aria-labelledby="recent-title" data-recent-section>
     <h2 class="pb-card__title" id="recent-title">Recent</h2>
     {{/* Thumbnails, and hover teasers through the kit (data-teaser). Rows are divs, not links: they hold the Copy link and QR buttons. */}}
     <ul class="pb-list" data-recent{{if not $d.Recent}} hidden{{end}}>

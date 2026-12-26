@@ -11,9 +11,9 @@
   <span class="pb-item__lead app-lead"{{if .Factors.TOTP}}{{if .TOTPReadable}} data-status="ok"{{else}} data-status="warn"{{end}}{{end}}>{{template "pb.icon" "shield"}}</span>
   <span><span class="pb-item__title">Authenticator app</span><span class="pb-item__desc app-meta-row">{{if not .Factors.TOTP}}{{template "pb.status" (dict "status" "paused" "text" "Off")}}<span class="pb-truncate">not set up</span>{{else if .TOTPReadable}}{{template "pb.status" (dict "status" "ok" "text" "On")}}{{with .TOTPAdded}}<span class="pb-truncate">added <span class="pb-mono">{{.}}</span></span>{{end}}{{else}}{{template "pb.status" (dict "status" "warn" "text" "Unreadable")}}<span class="pb-truncate">set it up again</span>{{end}}</span></span>
   <span class="pb-item__end">
-    {{if not .Factors.TOTP}}<button class="pb-btn pb-btn--primary pb-btn--sm" type="button" data-dialog-open="totp-setup">Set up</button>
-    {{else}}<button class="pb-btn pb-btn--sm{{if not .TOTPReadable}} pb-btn--primary{{else}} pb-btn--ghost{{end}}" type="button" data-dialog-open="totp-setup">Replace…</button>
-    {{if or (not .Required) .Factors.Passkeys}}<button class="pb-btn pb-btn--sm" type="button" data-dialog-open="totp-remove">Turn off…</button>{{end}}{{end}}
+    {{if not .Factors.TOTP}}<button class="pb-btn pb-btn--primary pb-btn--sm" type="button" data-pb-open="#totp-setup">Set up</button>
+    {{else}}<button class="pb-btn pb-btn--sm{{if not .TOTPReadable}} pb-btn--primary{{else}} pb-btn--ghost{{end}}" type="button" data-pb-open="#totp-setup">Replace…</button>
+    {{if or (not .Required) .Factors.Passkeys}}<button class="pb-btn pb-btn--sm" type="button" data-pb-open="#totp-remove">Turn off…</button>{{end}}{{end}}
   </span>
 </div></li>{{end}}
 
@@ -21,7 +21,7 @@
 <li><div class="pb-item">
   <span class="pb-item__lead app-lead"{{if .Factors.Any}}{{if le $n 2}} data-status="warn"{{else}} data-status="ok"{{end}}{{end}}>{{template "pb.icon" "list"}}</span>
   <span><span class="pb-item__title">Recovery codes</span><span class="pb-item__desc app-meta-row">{{if .Factors.Any}}{{template "pb.status" (dict "status" (or (and (le $n 2) "warn") "ok") "text" (print $n " left"))}}<span class="pb-truncate">each one signs you in once</span>{{else}}{{template "pb.status" (dict "status" "paused" "text" "Off")}}<span class="pb-truncate">issued when two-factor is turned on</span>{{end}}</span></span>
-  {{if .Factors.Any}}<span class="pb-item__end"><button class="pb-btn pb-btn--sm" type="button" data-dialog-open="recovery-new">Regenerate…</button></span>{{end}}
+  {{if .Factors.Any}}<span class="pb-item__end"><button class="pb-btn pb-btn--sm" type="button" data-pb-open="#recovery-new">Regenerate…</button></span>{{end}}
 </div></li>{{end}}
 
 {{define "security.totp"}}
@@ -66,7 +66,7 @@
 {{/* Recovery codes just made, shown once (after the first factor, or Make
      new codes): kit Recovery codes (ul.pb-recovery) with Copy, Download
      .txt and Print, all client-side (js/settings.js). */}}
-{{define "security.newcodes"}}<div class="app-stack app-stack--sm" data-print-area>
+{{define "security.newcodes"}}<div class="pb-stack pb-stack--xs" data-print-area>
 {{template "pb.notice" (dict "status" "warn" "title" "Save your recovery codes" "body" "Each works once if you lose your passkeys and authenticator app. They won't be shown again.")}}
 <ul class="pb-recovery" id="recovery-codes">{{range .}}<li>{{.}}</li>
 {{end}}</ul>
