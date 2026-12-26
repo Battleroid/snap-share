@@ -157,10 +157,39 @@ func (s *Service) VerifyBearer(r *http.Request, token string) (*auth.Principal, 
 		}
 		return nil, auth.ErrInvalidCredentials
 	}
-	now := s.now()
-	if !match || k.Status(now) != StatusActive {
+	if !match || k.Status(s.now()) != StatusActive {
 		return nil, auth.ErrInvalidCredentials
 	}
+	return s.principal(ctx, k)
+}
+
+// PrincipalFor is the principal a request with userID's key id would get
+// now: auth.ErrInvalidCredentials when the key or its owner may no longer be
+// used, auth.ErrForbiddenNetwork from an address the key does not allow. For
+// id 0 it is the user themself. Upload links act as it.
+func (s *Service) PrincipalFor(ctx context.Context, userID, id int64) (*auth.Principal, error) {
+	if id == 0 {
+		p, err := s.d.Owners.PrincipalFor(ctx, userID)
+		if errors.Is(err, accounts.ErrNotFound) {
+			return nil, auth.ErrInvalidCredentials
+		}
+		return p, err
+	}
+	k, err := s.store.Get(ctx, userID, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, auth.ErrInvalidCredentials
+	}
+	if err != nil {
+		return nil, err
+	}
+	if k.Status(s.now()) != StatusActive {
+		return nil, auth.ErrInvalidCredentials
+	}
+	return s.principal(ctx, k)
+}
+
+// principal is the owner acting through the active key k, whose use it records.
+func (s *Service) principal(ctx context.Context, k *Key) (*auth.Principal, error) {
 	owner, err := s.d.Owners.PrincipalFor(ctx, k.UserID)
 	if err != nil {
 		if !errors.Is(err, accounts.ErrNotFound) {
@@ -176,7 +205,7 @@ func (s *Service) VerifyBearer(r *http.Request, token string) (*auth.Principal, 
 	if ip.IsValid() {
 		addr = ip.String()
 	}
-	s.store.touch(k.ID, now, addr)
+	s.store.touch(k.ID, s.now(), addr)
 	return &auth.Principal{
 		UserID:        owner.UserID,
 		Username:      owner.Username,

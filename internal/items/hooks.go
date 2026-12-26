@@ -22,6 +22,7 @@ type hooks struct {
 	albumMembers func(ctx context.Context, albumID int64) ([]*Item, error)
 	mediaJobs    MediaJobStates
 	embedJob     func(ctx context.Context, id int64) error
+	links        LinkHooks
 }
 
 // SetAlbumMembers installs the lookup of an album's members in order, for

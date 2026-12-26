@@ -1,6 +1,6 @@
 # Command line: `sp`
 
-`sp` uploads files, creates pastes, gists and short links, lists and deletes your items, and creates and opens one-time secrets from a terminal.
+`sp` uploads files, creates pastes, gists, albums and short links, lists and deletes your items, and creates and opens one-time secrets from a terminal.
 
 ## Install
 
@@ -17,7 +17,7 @@ Server operators: the files come from `SNAP_CLI_DIR` (default `/usr/share/snap/c
 
 ## Log in
 
-1. Create a key at **Settings › API keys** in the browser. Keys are only made there; `sp` cannot create them. The default scopes (`items:read`, `items:write`, `items:delete`) cover `up`, `paste`, `short`, `ls` and `rm`; add `account:read` for `sp whoami` and `secrets:write` for `sp secret`. `sp open` needs no key.
+1. Create a key at **Settings › API keys** in the browser. Keys are only made there; `sp` cannot create them. The default scopes (`items:read`, `items:write`, `items:delete`) cover `up`, `paste`, `short`, `ls` and `rm`; add `albums:read` and `albums:write` for `sp album` and `sp up --album`, `account:read` for `sp whoami` and `secrets:write` for `sp secret`. `sp open` needs no key.
 2. Run:
 
    ```sh
@@ -51,11 +51,15 @@ Uploads files and prints one URL per file. Files are streamed, with progress on 
 | `--password-file f` | visitors must enter the password in file `f` (first line) |
 | `--name random\|words\|original` | naming scheme |
 | `--slug name` | a custom name (one file only) |
+| `--album A` | puts the files in an album and prints only the album's URL |
 
 ```sh
 sp up screenshot.png
 sp up *.jpg --expire 30d --name words
+sp up --album "Release 1.2" captures/*
 ```
+
+`--album` takes an album's title (ignoring case), link, name or id. If none has that title, a new album is made, with the same expiry, visibility and password as the files; an existing album keeps its own. Running the command again adds to the same album, so a build can upload its captures step by step and post one link.
 
 If some files fail, the others are still uploaded and the command exits with status 1.
 
@@ -78,6 +82,16 @@ go test ./... 2>&1 | sp paste main.go - --name test.log
 ```
 
 Pastes are UTF-8 text up to 16 MB, and so are a gist's files together, at most 50 of them; use `sp up` for anything else.
+
+### `sp album`
+
+| Command | Does |
+|---|---|
+| `sp album create <title>` | creates an empty album and prints its URL; takes `--expire`, `--private`, `--password-file` and `--slug` |
+| `sp album add <album> <slug\|url\|id…>` | adds items you already have, and prints the album's URL |
+| `sp album list` | lists your albums: id, name, item count, created, expires, title |
+
+`<album>` is a title, link, name or id, as for `sp up --album`.
 
 ### `sp short <url>`
 

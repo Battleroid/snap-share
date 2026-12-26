@@ -89,6 +89,7 @@ type patchReq struct {
 	Password     json.RawMessage `json:"password"`
 	Slug         *string         `json:"slug"`
 	Filename     *string         `json:"filename"`
+	TargetURL    *string         `json:"target_url"`
 }
 
 // readScope is the scope that lets a key read it through the API.
@@ -107,8 +108,8 @@ func MayEdit(p *auth.Principal, it *Item) bool {
 }
 
 // apiPatch handles PATCH /api/v1/items/{id}: title, expiry, visibility,
-// password set/clear, slug rename and, for a file, its filename (what it
-// downloads as). A new filename passes the upload checks (SanitizeFilename,
+// password set/clear, slug rename, a short link's target and, for a file, its
+// filename (what it downloads as). A new filename passes the upload checks (SanitizeFilename,
 // blocked extensions); the stored type stays, so a rename never changes how
 // the file is served.
 func (s *Service) apiPatch(w http.ResponseWriter, r *http.Request) error {
@@ -133,6 +134,20 @@ func (s *Service) apiPatch(w http.ResponseWriter, r *http.Request) error {
 		t := cleanText(*req.Title, 200)
 		it.Title = t
 		sets = append(sets, set{"title", t})
+	}
+	if req.TargetURL != nil {
+		if it.Kind != KindLink {
+			return web.Errorf(http.StatusBadRequest, "Only short links have a target.")
+		}
+		if err := mayPublish(p, it); err != nil {
+			return err
+		}
+		target, err := NormalizeLink(*req.TargetURL)
+		if err != nil {
+			return err
+		}
+		it.TargetURL = target
+		sets = append(sets, set{"target_url", target})
 	}
 	if req.Filename != nil {
 		if it.Kind != KindFile {

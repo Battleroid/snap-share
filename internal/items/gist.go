@@ -248,34 +248,23 @@ func (s *Service) createGist(w http.ResponseWriter, r *http.Request) error {
 		cleanup()
 		return err
 	}
-	names := make([]string, len(files))
-	for i, f := range files {
-		names[i] = f.Name
-	}
 	n := NewItem{
 		OwnerID: p.UserID, Kind: KindGist, Title: opts.Title, Filename: files[0].Name, Size: total,
 		Visibility: opts.Visibility, PasswordHash: opts.PasswordHash, ExpiresAt: exp, ExpiryAction: opts.ExpiryAction,
-		Naming: opts.Naming, SearchNames: strings.Join(names, " "), SearchText: gistSearchText(plans), CreatedByKey: opts.KeyID,
+		Naming: opts.Naming, SearchNames: gistNames(files), SearchText: gistSearchText(plans), CreatedByKey: opts.KeyID,
 	}
 	var it *Item
 	var tok string
 	var drop []string
 	err = s.d.DB.Tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		if drop, n.RenderSize, err = s.chargeGistTx(ctx, tx, p.UserID, total, files); err != nil {
+		if drop, n.RenderSize, err = s.chargeGistTx(ctx, tx, p.UserID, total, 0, files); err != nil {
 			return err
 		}
 		if it, tok, err = s.InsertTx(ctx, tx, n); err != nil {
 			return err
 		}
-		for _, f := range files {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO gist_files (item_id, position, filename, lang, mime, size, sha256, blob_key, render_key, render_size)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.ID, f.Position, f.Name, f.Lang, f.MIME, f.Size, f.SHA256, f.BlobKey,
-				nullStr(f.RenderKey), f.RenderSize); err != nil {
-				return fmt.Errorf("insert gist file: %w", err)
-			}
-		}
-		return nil
+		return insertGistFiles(ctx, tx, it.ID, files)
 	})
 	if err != nil {
 		cleanup()
@@ -329,15 +318,34 @@ func (s *Service) storeGist(ctx context.Context, plans []gistPlan) (files []Gist
 	return files, keys, nil
 }
 
-// chargeGistTx charges a gist's content (total bytes, all or nothing) and
+// insertGistFiles writes a gist's file rows.
+func insertGistFiles(ctx context.Context, tx *sql.Tx, id int64, files []GistFile) error {
+	for _, f := range files {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO gist_files (item_id, position, filename, lang, mime, size, sha256, blob_key, render_key, render_size)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, f.Position, f.Name, f.Lang, f.MIME, f.Size, f.SHA256, f.BlobKey,
+			nullStr(f.RenderKey), f.RenderSize); err != nil {
+			return fmt.Errorf("insert gist file: %w", err)
+		}
+	}
+	return nil
+}
+
+// gistNames is what search knows a gist's files by.
+func gistNames(files []GistFile) string {
+	names := make([]string, len(files))
+	for i, f := range files {
+		names[i] = f.Name
+	}
+	return strings.Join(names, " ")
+}
+
+// chargeGistTx charges a gist's content (total bytes, all or nothing; had is
+// what it replaces, see chargeTx) and
 // its renders to owner inside tx. A render that does not fit in the quota is
 // dropped from files and its key returned for deletion after the commit,
 // as for a paste. rendered is what the kept renders take.
-func (s *Service) chargeGistTx(ctx context.Context, tx *sql.Tx, owner, total int64, files []GistFile) (drop []string, rendered int64, err error) {
-	if _, err := s.reserveTx(ctx, tx, owner, total, true); err != nil {
-		return nil, 0, err
-	}
-	if err := settleTx(ctx, tx, owner, total, total, s.now()); err != nil {
+func (s *Service) chargeGistTx(ctx context.Context, tx *sql.Tx, owner, total, had int64, files []GistFile) (drop []string, rendered int64, err error) {
+	if err := s.chargeTx(ctx, tx, owner, total, had); err != nil {
 		return nil, 0, err
 	}
 	for i := range files {

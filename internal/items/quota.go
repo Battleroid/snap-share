@@ -252,8 +252,8 @@ func (s *Service) measureRenders(ctx context.Context) error {
 }
 
 // SweepOrphans drops what outlived its item or its use: stats rows of
-// items that are gone (events flushed after a delete) and released slugs
-// past their cooldown.
+// items that are gone (events flushed after a delete), released slugs past
+// their cooldown and expired upload links.
 func (s *Service) SweepOrphans(ctx context.Context) error {
 	return s.d.DB.Tx(ctx, func(tx *sql.Tx) error {
 		for _, q := range []string{
@@ -264,6 +264,9 @@ func (s *Service) SweepOrphans(ctx context.Context) error {
 			if _, err := tx.ExecContext(ctx, q); err != nil {
 				return fmt.Errorf("sweep orphans: %w", err)
 			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM upload_links WHERE expires_at <= ?`, db.Millis(s.now())); err != nil {
+			return fmt.Errorf("sweep upload links: %w", err)
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM released_slugs WHERE released_at <= ?`, db.Millis(s.slugHeldSince()))
 		return err

@@ -31,46 +31,27 @@ func runRm(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	type target struct {
-		arg, slug string
-		id        int64
-	}
-	targets := make([]target, 0, fs.NArg())
-	want := map[string]bool{}
-	for _, a := range fs.Args() {
-		t := target{arg: a}
-		if id, err := strconv.ParseInt(a, 10, 64); err == nil && id > 0 {
-			t.id = id
-		} else if t.slug, err = c.slugOf(a); err != nil {
-			return fmt.Errorf("%s: %w", a, err)
-		} else {
-			want[strings.ToLower(t.slug)] = true
-		}
-		targets = append(targets, t)
-	}
-	ids, err := c.findSlugs(ctx, want)
+	args = fs.Args()
+	ids, err := c.itemIDs(ctx, args)
 	if err != nil {
 		return err
 	}
 	failed := 0
-	for _, t := range targets {
-		id := t.id
-		if id == 0 {
-			if id = ids[strings.ToLower(t.slug)]; id == 0 {
-				failed++
-				fprintf(e.stderr, "sp: %s: no such item\n", t.arg)
-				continue
-			}
-		}
-		if err := c.call(ctx, http.MethodDelete, "/api/v1/items/"+strconv.FormatInt(id, 10), nil, nil); err != nil {
+	for i, arg := range args {
+		if ids[i] == 0 {
 			failed++
-			fprintf(e.stderr, "sp: %s: %v\n", t.arg, err)
+			fprintf(e.stderr, "sp: %s: no such item\n", arg)
 			continue
 		}
-		fprintf(e.stdout, "deleted %s\n", t.arg)
+		if err := c.call(ctx, http.MethodDelete, "/api/v1/items/"+strconv.FormatInt(ids[i], 10), nil, nil); err != nil {
+			failed++
+			fprintf(e.stderr, "sp: %s: %v\n", arg, err)
+			continue
+		}
+		fprintf(e.stdout, "deleted %s\n", arg)
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d of %d deletions failed", failed, len(targets))
+		return fmt.Errorf("%d of %d deletions failed", failed, len(args))
 	}
 	return nil
 }

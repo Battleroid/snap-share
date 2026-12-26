@@ -245,7 +245,11 @@ func (s *Service) writeContent(w http.ResponseWriter, r *http.Request, it *Item,
 		s.countContent(r, it, m, owner)
 	}
 	s.recordEvent(r, it, m, owner)
-	http.ServeContent(w, r, "", it.CreatedAt, f)
+	mod := it.CreatedAt
+	if it.Kind != KindFile {
+		mod = it.UpdatedAt // a paste's text can be replaced
+	}
+	http.ServeContent(w, r, "", mod, f)
 }
 
 // derivedName is name with the extension of a thumbnail's, teaser's or

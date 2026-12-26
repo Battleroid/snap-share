@@ -305,7 +305,7 @@ func (s *Service) InsertTx(ctx context.Context, tx *sql.Tx, n NewItem) (*Item, s
 }
 
 // reindexTx refreshes the searchable title, filename and link target. A
-// gist's file names, indexed at creation, never change.
+// gist's file names are indexed with its content (setGist).
 func reindexTx(ctx context.Context, tx *sql.Tx, it *Item) error {
 	if it.Kind == KindGist {
 		_, err := tx.ExecContext(ctx, `UPDATE items_fts SET title = ? WHERE rowid = ?`, it.Title, it.ID)

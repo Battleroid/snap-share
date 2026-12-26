@@ -18,8 +18,9 @@ import (
 // Public API routes check their own credentials in the handler. Every other
 // /api/ route must declare a scope, so a key without it is refused by the router.
 var publicAPI = map[string]string{
-	"POST /api/v1/delete/lookup": "deletion token in the body; rate limited per address",
-	"POST /api/v1/delete":        "deletion token in the body; rate limited per address",
+	"POST /api/v1/delete/lookup":                  "deletion token in the body; rate limited per address",
+	"POST /api/v1/delete":                         "deletion token in the body; rate limited per address",
+	"PUT /api/v1/upload-links/{token}/{filename}": "one-time token in the path",
 	// One-time secrets: link holders and creators prove themselves per request.
 	"POST /api/v1/secrets":                "handler requires secrets:write and a verified email, or anonymous mode",
 	"PUT /api/v1/secrets/{id}/chunks/{n}": "upload token in X-Snap-Upload-Token",
