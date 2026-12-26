@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/Battleroid/snap-share/compare/v0.8.0...v0.8.1) (2026-12-26)
+
+
+### Fixes
+
+* **embeds:** serve link preview copies from the raw domain instead of redirecting in a loop ([#43](https://github.com/Battleroid/snap-share/issues/43)) ([8374521](https://github.com/Battleroid/snap-share/commit/8374521298587865b0215b789172706df8bbbeee))
+
 ## [0.8.0](https://github.com/Battleroid/snap-share/compare/v0.7.0...v0.8.0) (2026-12-26)
 
 
