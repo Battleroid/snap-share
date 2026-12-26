@@ -48,7 +48,7 @@ Each user sets a default scheme, random length, visibility and expiry at **Setti
 
 **Freed names.** When an item is deleted, expires with the `delete` action or is renamed, its name stays reserved for its owner for `items.slug_cooldown_days` (90 days): only they can use it again, so a link already shared never leads to someone else's content. Names freed by an admin's removal, or with a deleted account, are held for nobody. The hourly cleanup drops holds past the cooldown.
 
-**Unknown names.** Every `404` in this namespace (`/{name}`, `/{name}.{ext}`, `/{name}/raw`, `/download`, `/thumb`, `/preview`, album names; unknown, private, expired or reserved alike) spends one of 30 a minute for the client's address (an IPv6 /64 counts as one) and one of 1200 a minute for all addresses together. Past either, misses get `429` with `Retry-After`; names that exist still open. Addresses in `SNAP_RATELIMIT_EXEMPT` are not limited.
+**Unknown names.** Every `404` in this namespace (`/{name}`, `/{name}.{ext}`, `/{name}/raw`, `/download`, `/thumb`, `/preview`, `/embed`, album names; unknown, private, expired or reserved alike) spends one of 30 a minute for the client's address (an IPv6 /64 counts as one) and one of 1200 a minute for all addresses together. Past either, misses get `429` with `Retry-After`; names that exist still open. Addresses in `SNAP_RATELIMIT_EXEMPT` are not limited.
 
 ## Types
 
@@ -72,7 +72,7 @@ Rendering limits (`internal/render`), so that hostile text cannot tie up the ser
 - At most two renders run at once in the server. A render that misses its deadline is abandoned but keeps its slot until it finishes, so stuck work cannot pile up.
 - Lexers that cannot be interrupted or that pick another language from the content are not used; that text is shown plain: ERB, Svelte, Go HTML templates, YAML+Jinja, HTTP, reStructuredText, Org, Gemtext, Markless, Raku, Arturo, CQL, PostgreSQL and Materialize SQL. PHP-in-HTML (`.php`, `phtml`) is highlighted with the PHP lexer. Markdown source is highlighted unless a code fence names one of these.
 
-Raw responses (`/{slug}.{ext}`, `/raw`, `/download`, `/thumb`, `/preview`) are isolated from the app:
+Raw responses (`/{slug}.{ext}`, `/raw`, `/download`, `/thumb`, `/preview`, `/embed`) are isolated from the app:
 
 - `Content-Security-Policy: sandbox; default-src 'none'; …` gives the response an opaque origin, so even an HTML or SVG file cannot run script or read cookies.
 - HTML, XHTML, XML, JavaScript, CSS, JSON, WebAssembly and other text are sent as `text/plain; charset=utf-8`, so an upload can never become a page, script, style or service worker on the app origin. SVG keeps `image/svg+xml` (the sandbox blocks its scripts). Types that are not known to be safe are sent as `application/octet-stream`.

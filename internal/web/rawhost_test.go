@@ -25,6 +25,8 @@ func TestRawHost(t *testing.T) {
 		{"GET", "raw.test", "/abc/download", 200, ""},
 		{"GET", "raw.test", "/abc/thumb", 200, ""},
 		{"GET", "raw.test", "/abc/preview", 200, ""},
+		{"GET", "raw.test", "/abc/embed", 200, ""},
+		{"GET", "raw.test", "/abc/player", 302, "https://app.test/abc/player"},
 		{"GET", "raw.test", "/abc", 302, "https://app.test/abc"},
 		{"GET", "raw.test", "/", 302, "https://app.test/"},
 		{"GET", "raw.test", "/login?next=%2Fx", 302, "https://app.test/login?next=%2Fx"},
